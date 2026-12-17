@@ -1,0 +1,199 @@
+# Maintainer: Kanso OS <packaging@kanso-os.org>
+# Clean /etc/skel/ user configuration defaults for new Kanso OS user accounts.
+
+pkgname=kanso-defaults
+pkgver=0.1.0
+pkgrel=2
+pkgdesc='Clean /etc/skel default user configurations for Kanso OS'
+arch=('any')
+url='https://github.com/zennbuilds/kanso-os'
+license=('MIT')
+depends=(
+  'fastfetch'
+  'hyprland'
+  'kanshi'
+  'kanso-themes'
+  'kitty'
+  'neovim'
+  'python'
+  'zsh'
+)
+
+_kanso_src() {
+  if [[ -n "${KANSO_SRC_ROOT:-}" && -d "${KANSO_SRC_ROOT}" ]]; then
+    printf '%s\n' "${KANSO_SRC_ROOT}"
+  elif [[ -d "${srcdir}/kanso-src" ]]; then
+    printf '%s\n' "${srcdir}/kanso-src"
+  else
+    printf '%s\n' "${startdir}/../../.."
+  fi
+}
+
+package() {
+  local src skel
+  src="$(_kanso_src)"
+  install -Dm644 "${src}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  skel="${pkgdir}/etc/skel"
+
+  install -dm755 "${skel}/.config"
+
+  # 1. Hyprland user config (rewrite dev checkout paths to /usr/lib/kanso/scripts/ and generate clean skel defaults).
+  install -dm755 "${skel}/.config/hypr"
+  cp -a "${src}/configs/hypr/.config/hypr/." "${skel}/.config/hypr/"
+  local hypr_file
+  for hypr_file in "${skel}/.config/hypr"/*.lua "${skel}/.config/hypr"/*.conf; do
+    [[ -f "${hypr_file}" ]] || continue
+    sed -i \
+      -e 's|\$HOME/\.local/share/kanso/source/scripts/|/usr/lib/kanso/scripts/|g' \
+      -e 's|~/\.local/share/kanso/source/scripts/|/usr/lib/kanso/scripts/|g' \
+      "${hypr_file}"
+  done
+
+  # 2. Kitty terminal config.
+  install -dm755 "${skel}/.config/kitty"
+  cp -a "${src}/configs/kitty/.config/kitty/." "${skel}/.config/kitty/"
+
+  # 3. Fastfetch config with kanso-logo.svg and kanso-ascii.txt.
+  install -dm755 "${skel}/.config/fastfetch"
+  cp -a "${src}/configs/fastfetch/.config/fastfetch/." "${skel}/.config/fastfetch/"
+  if [[ ! -f "${skel}/.config/fastfetch/kanso-logo.svg" && -f "${src}/assets/brand/kanso-logo.svg" ]]; then
+    install -Dm644 "${src}/assets/brand/kanso-logo.svg" \
+      "${skel}/.config/fastfetch/kanso-logo.svg"
+  fi
+  if [[ ! -f "${skel}/.config/fastfetch/kanso-ascii.txt" && -f "${src}/assets/brand/kanso-ascii.txt" ]]; then
+    install -Dm644 "${src}/assets/brand/kanso-ascii.txt" \
+      "${skel}/.config/fastfetch/kanso-ascii.txt"
+  fi
+
+  # 4. Zsh shell defaults.
+  install -Dm644 "${src}/configs/zsh/.zshrc" "${skel}/.zshrc"
+  if [[ -d "${src}/configs/zsh/.config" ]]; then
+    cp -a "${src}/configs/zsh/.config/." "${skel}/.config/"
+  fi
+
+  # 5. Neovim defaults (strip editor gitignore/README metadata not needed in /etc/skel).
+  install -dm755 "${skel}/.config/nvim"
+  cp -a "${src}/configs/nvim/.config/nvim/." "${skel}/.config/nvim/"
+  rm -f "${skel}/.config/nvim/.gitignore" "${skel}/.config/nvim/README.md"
+
+  # 7. Kanshi display profiles (point include to ~/.config/kanshi/kanso-settings.conf and reset clean header).
+  install -dm755 "${skel}/.config/kanshi"
+  cp -a "${src}/configs/kanshi/.config/kanshi/." "${skel}/.config/kanshi/"
+  if [[ -f "${skel}/.config/kanshi/config" ]]; then
+    sed -i 's|~/\.local/share/kanso/source/configs/kanshi/\.config/kanshi/kanso-settings\.conf|~/.config/kanshi/kanso-settings.conf|g' \
+      "${skel}/.config/kanshi/config"
+  fi
+  printf '# Managed by Settings; automatic profiles resumed.\n' > "${skel}/.config/kanshi/kanso-settings.conf"
+
+  # 8. Generate clean packaged /etc/skel defaults and Sea Glass dark theme state (no developer monitor/keymap overrides).
+  install -dm755 "${skel}/.config/kanso" "${skel}/.local/state/kanso"
+  local _palette_sea="${src}/themes/sea_glass/palette.toml"
+  KANSO_PACKAGED=1 PYTHONPATH="${src}/scripts" python - "${src}" "${skel}" "${_palette_sea}" <<'PYSKEL'
+import json
+import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+src = Path(sys.argv[1])
+skel = Path(sys.argv[2])
+palette_toml = Path(sys.argv[3])
+
+from hyprland_lua_config import config_call
+from power_policy import render_hypridle_config
+from shell_preferences import effective as effective_shell_prefs
+from surface_effects import shell_opacity
+
+defaults = json.loads((src / "settings" / "defaults.json").read_text(encoding="utf-8"))
+defaults.setdefault("hyprland", {})["input:kb_layout"] = "us"
+defaults.setdefault("appearance", {}).update(theme="sea_glass", mode="dark")
+defaults.setdefault("shell", {})["style"] = "sea_glass"
+
+# Write clean initial user preferences file inside /etc/skel/.config/kanso/.
+user_prefs = skel / ".config" / "kanso" / "preferences.json"
+user_prefs.write_text(json.dumps(defaults, indent=2) + "\n", encoding="utf-8")
+
+# Seed GTK3/GTK4 settings with Adwaita so fresh sessions never fall back to hicolor.
+for gtk_ver in ("gtk-3.0", "gtk-4.0"):
+    gtk_dir = skel / ".config" / gtk_ver
+    gtk_dir.mkdir(parents=True, exist_ok=True)
+    (gtk_dir / "settings.ini").write_text(
+        "[Settings]\n"
+        "gtk-application-prefer-dark-theme=1\n"
+        "gtk-icon-theme-name=Adwaita\n"
+        "gtk-theme-name=Adwaita-dark\n",
+        encoding="utf-8",
+    )
+
+# Render clean hypridle.conf & kanso-settings.lua without checkout paths or developer monitor rules.
+hypr_dir = skel / ".config" / "hypr"
+hypridle_text = render_hypridle_config(
+    defaults["idle"],
+    script_prefix="/usr/lib/kanso/scripts/",
+)
+(hypr_dir / "hypridle.conf").write_text(hypridle_text, encoding="utf-8")
+
+lua_lines = [
+    "-- Managed by Kanso OS Settings. Restore defaults from Settings, or edit user preferences.",
+    config_call(defaults["hyprland"]),
+    'hl.layer_rule({ ["name"] = "kanso-shell-blur", ["match"] = { ["namespace"] = "^(glass-.*|kanso-speech-hud)$" }, ["blur"] = true, ["ignore_alpha"] = 0.05 })',
+    'hl.layer_rule({ ["name"] = "kanso-shell-popup-anim", ["match"] = { ["namespace"] = "^glass-(?!bar-|notification$).*$" }, ["no_anim"] = true })',
+    'hl.layer_rule({ ["name"] = "kanso-bar-position", ["match"] = { ["namespace"] = "^(glass-bar-(pills|continuous)|kanso-bar-drag)$" }, ["no_anim"] = true })',
+    'hl.config({ ["decoration.blur.enabled"] = true })',
+    f'hl.config({{ ["decoration.blur.size"] = {int(defaults["shell"]["blur_size"])} }})',
+]
+(hypr_dir / "kanso-settings.lua").write_text("\n".join(lua_lines) + "\n", encoding="utf-8")
+
+# Seed Sea Glass dark runtime theme state under /etc/skel/.local/state/kanso/.
+state_dir = skel / ".local" / "state" / "kanso"
+theme_src = src / "themes" / "sea_glass"
+(state_dir / ".managed-by-kanso").write_text("This directory is managed by kanso.\n", encoding="utf-8")
+(state_dir / "active-theme").write_text("sea_glass\n", encoding="utf-8")
+(state_dir / "appearance-mode").write_text("dark\n", encoding="utf-8")
+(state_dir / "wallpaper-source").write_text("/usr/share/kanso/themes/sea_glass/wp-dark.png\n", encoding="utf-8")
+for src_name, dst_name in (
+    ("hyprland.lua", "hyprland-theme.lua"),
+    ("kittycolors.conf", "kitty-theme.conf"),
+):
+    shutil.copyfile(theme_src / src_name, state_dir / dst_name)
+wp_dark = src / "assets" / "wallpapers" / "sea-glass-platform-dark.png"
+if wp_dark.is_file():
+    shutil.copyfile(wp_dark, state_dir / "current-wallpaper")
+elif (theme_src / "wp-dark.png").is_file():
+    shutil.copyfile((theme_src / "wp-dark.png").resolve(), state_dir / "current-wallpaper")
+
+palette = dict(tomllib.loads(palette_toml.read_text(encoding="utf-8"))["styling"]["palette"])
+gtk_palette = dict(palette)
+gtk_palette["surface_opacity"] = shell_opacity(effective_shell_prefs(defaults.get("shell", {})), "sea_glass")
+gtk_palette["theme"] = "sea_glass"
+gtk_palette["material"] = "sea_glass"
+(state_dir / "gtk-apps-theme.json").write_text(json.dumps(gtk_palette) + "\n", encoding="utf-8")
+
+nvim_palette = {k: v[:7] for k, v in palette.items()}
+nvim_palette.update(theme="sea_glass", mode="dark")
+(state_dir / "nvim-palette.json").write_text(json.dumps(nvim_palette) + "\n", encoding="utf-8")
+(state_dir / "nvim-theme").write_text("kanso-generated\n", encoding="utf-8")
+(state_dir / "hyprland-settings.lua").write_text("", encoding="utf-8")
+(state_dir / "hyprland-motion.lua").write_text("", encoding="utf-8")
+
+for renderer, out_name in (
+    ("render_hyprshell.py", "hyprshell.css"),
+    ("render_oh_my_posh.py", "oh-my-posh.json"),
+    ("render_qt6ct.py", "qt6ct-colors.conf"),
+):
+    rendered = subprocess.check_output(
+        [sys.executable, str(src / "scripts" / renderer), str(palette_toml)],
+        text=True,
+    )
+    (state_dir / out_name).write_text(rendered, encoding="utf-8")
+
+qt6_css = subprocess.check_output(
+    [sys.executable, str(src / "scripts" / "render_qt6ct_stylesheet.py"), "dark"],
+    text=True,
+)
+(state_dir / "qt6ct.css").write_text(qt6_css, encoding="utf-8")
+PYSKEL
+
+  chmod -R u+rwX,go+rX,go-w "${pkgdir}"
+}

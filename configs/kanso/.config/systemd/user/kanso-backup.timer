@@ -1,0 +1,10 @@
+[Unit]
+Description=Automated user backup schedule
+PartOf=kanso-backup.service
+
+[Timer]
+Persistent=true
+OnCalendar=daily
+
+[Install]
+WantedBy=timers.target

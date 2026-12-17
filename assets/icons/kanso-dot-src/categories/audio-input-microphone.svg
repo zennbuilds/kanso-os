@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!--PLATE-->
+
+  <rect x="24" y="14" width="16" height="23" rx="8" fill="{{LAYER_3}}"/>
+  <circle cx="29" cy="21" r="1.4" fill="{{PLATE_BG}}"/>
+  <circle cx="35" cy="21" r="1.4" fill="{{PLATE_BG}}"/>
+  <circle cx="29" cy="26" r="1.4" fill="{{PLATE_BG}}"/>
+  <circle cx="35" cy="26" r="1.4" fill="{{PLATE_BG}}"/>
+  <path d="M19 30 A13 13 0 0 0 45 30" fill="none" stroke="{{LAYER_2}}" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M32 43 V49 M25 49 H39" fill="none" stroke="{{LAYER_2}}" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="44" cy="18" r="2.8" fill="{{ACCENT}}"/>
+</svg>

@@ -1,0 +1,39 @@
+[package]
+name = "kanso-shell"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+description = "Native GTK4 + gtk4-layer-shell desktop shell for Kanso OS"
+
+[lib]
+name = "kanso_shell"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kanso-shell"
+path = "src/main.rs"
+
+[dependencies]
+cairo-rs = { version = "0.22.9", features = ["v1_18"] }
+gdk-pixbuf = { version = "0.22.0", features = ["v2_44"] }
+gdk4 = { version = "0.11.5", features = ["v4_24"] }
+gio = { version = "0.22.10", features = ["v2_86"] }
+glib = "0.22.10"
+graphene-rs = "0.22.8"
+gtk4 = { version = "0.11.5", features = ["v4_24"] }
+gtk4-layer-shell = { version = "0.8.1", features = ["v1_3"] }
+libc = "0.2"
+libloading = "0.8"
+pango = { version = "0.22.9", features = ["v1_58"] }
+pangocairo = { version = "0.22.9", features = ["v1_58"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+toml = "0.8"
+wayland-client = "0.31"
+wayland-protocols-hyprland = { version = "1.2", features = ["client"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"

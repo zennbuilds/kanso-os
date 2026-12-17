@@ -1,0 +1,26 @@
+# ReGreet 0.5.0 config. Install at /etc/greetd/regreet.toml.
+skip_selection = true
+
+[background]
+path = "/usr/share/backgrounds/kanso-login.png"
+fit = "Cover"
+
+[GTK]
+application_prefer_dark_theme = true
+cursor_theme_name = "Adwaita"
+cursor_blink = false
+font_name = "Sans 14"
+icon_theme_name = "Adwaita"
+theme_name = "Adwaita"
+
+[commands]
+reboot = ["systemctl", "reboot"]
+poweroff = ["systemctl", "poweroff"]
+
+[appearance]
+greeting_msg = "Kanso OS"
+
+[widget.clock]
+# ReGreet creates this widget even when the table is absent; an empty format
+# keeps its upstream clock pane visually quiet.
+format = ""

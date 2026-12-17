@@ -1,0 +1,17 @@
+# Changelog
+
+Notable user-visible changes and upgrade effects for **Kanso OS**.
+
+## [Unreleased]
+
+- Add transactional Kanso OS update engine (`scripts/kanso_update.py`, `scripts/kanso_migrations.py`, enhanced `kanso_pkg_helper.py`, `system_update.sh`, `kanso update` flags) with pre-flight disk/boot/battery/pacman-lock/signature checks, atomic update journaling, Limine-synced Btrfs pre-update snapshots, WKD keyring-timer pausing, keyring-first phased upgrades, `systemd-run --scope` isolation, automatic `/boot` initramfs verification/repair, and idempotent post-update migrations.
+- Move 4K wallpapers and live loops out of Git into `zennbuilds/kanso-wallpapers` (`packages/wallpapers.json`, `scripts/fetch_wallpapers.py`, `make wallpapers`), unify battery helper paths under `/usr/lib/kanso/libexec/` and `/var/lib/kanso/`, and deduplicate shared theme fonts via symlinks.
+- Fix missing themes and symbolic icons in the live ISO and fresh installs: resolve packaged themes from `/usr/share/kanso/themes` in `theme_picker.sh` and `switch_theme.sh`, include `adwaita-icon-theme` and `adwaita-icon-theme-legacy` in `kanso-meta`, seed `Adwaita` in GTK3/GTK4 `settings.ini`, and fall back to `Adwaita` in `gtk_menu.py` when standard symbolic icons are unavailable.
+- Expand the unified `kanso` CLI with `status`, `doctor`, `version`, `theme`, and `settings` subcommands (`--json` supported).
+- Reorganize the public repository layout (`configs/`, `system/`, `packages/kanso-catalog.json`, `packaging/iso/`, `.agents/skills/`), rename `catpuccin_mocha` → `catppuccin_mocha`, remove Rofi, legacy `liquid_glass`, dead/personal scripts, and hand-drawn Store fallback SVGs in favor of official/system icons.
+
+## [0.1.0-beta.1] - 2026-12-13
+
+- Initial public beta of **Kanso OS** (Arch Linux + Hyprland desktop):
+  - Native Rust + GTK4 shell (`kanso-shell`), integrated Settings (`kanso-settings`), Kanso Store (`kanso-store`), Welcome onboarding, and unified theme compiler.
+  - Signed `[kanso]` Arch package suite (`packaging/kanso/`) and live/installable x86_64 ISO with UEFI and legacy BIOS support.

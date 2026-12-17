@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+
+  <path d="M4 9.5 H7.8 L12.5 5.5 V18.5 L7.8 14.5 H4 Z" fill="{{LAYER_2}}" stroke="{{LAYER_2}}" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M15.5 9.2 L20.2 14.8 M20.2 9.2 L15.5 14.8" fill="none" stroke="{{ACCENT}}" stroke-width="2" stroke-linecap="round"/>
+</svg>

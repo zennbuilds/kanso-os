@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# Launch "Try Kanso Live" directly from USB into RAM via tmpfs + overlayfs + systemctl soft-reboot.
+# Never touches any local storage drive.
+set -euo pipefail
+umask 0022
+
+ISO_PAYLOAD_DIR="${KANSO_ISO_PAYLOAD_DIR:-/opt/kanso-iso}"
+ROOT_SFS="${ISO_PAYLOAD_DIR}/kanso-root.sfs"
+TRY_SFS="${ISO_PAYLOAD_DIR}/kanso-try.sfs"
+NEXTROOT="/run/nextroot"
+LOWER_ROOT="/run/kanso-live/lower-root"
+LOWER_TRY="/run/kanso-live/lower-try"
+RW_TMPFS="/run/kanso-live/rw"
+DRY_RUN=0
+
+if [[ "${1:-}" == "--dry-run" ]]; then
+  DRY_RUN=1
+fi
+
+verify_checksum() {
+  local sfs_path="$1"
+  local sha_path="${sfs_path}.sha256"
+  if [[ -f "${sha_path}" ]]; then
+    (cd -- "$(dirname -- "${sfs_path}")" && sha256sum -c "$(basename -- "${sha_path}")" >/dev/null)
+  fi
+}
+
+if [[ "${DRY_RUN}" -eq 1 ]]; then
+  echo "[dry-run] kanso-try-live:"
+  echo "  root_sfs: ${ROOT_SFS}"
+  echo "  try_sfs: ${TRY_SFS}"
+  echo "  overlay_target: ${NEXTROOT}"
+  echo "  transition: systemctl soft-reboot"
+  exit 0
+fi
+
+if [[ ! -f "${ROOT_SFS}" ]]; then
+  echo "ERROR: Missing Kanso root image: ${ROOT_SFS}" >&2
+  exit 1
+fi
+if [[ ! -f "${TRY_SFS}" ]]; then
+  echo "ERROR: Missing Kanso live overlay image: ${TRY_SFS}" >&2
+  exit 1
+fi
+
+# Single instance: a repeated launch (or a second press while the first is
+# still mounting) must not stack duplicate squashfs/overlay mounts.
+exec 9>/run/kanso-try-live.lock
+if ! flock -n 9; then
+  echo "Kanso Live is already starting; ignoring this launch." >&2
+  exit 0
+fi
+
+# Already prepared by an earlier launch whose soft-reboot did not happen:
+# reuse the mounted overlay instead of mounting on top of it.
+if mountpoint -q "${NEXTROOT}" 2>/dev/null; then
+  echo "Kanso Live environment is already prepared; starting it now."
+  exec 9>&-
+  exec systemctl soft-reboot
+fi
+
+cleanup_on_error() {
+  trap - ERR
+  echo "Kanso Live setup failed; unmounting the partially prepared live environment." >&2
+  local m
+  for m in "${NEXTROOT}" "${RW_TMPFS}" "${LOWER_TRY}" "${LOWER_ROOT}"; do
+    if mountpoint -q "${m}" 2>/dev/null; then
+      umount -R "${m}" 2>/dev/null || umount -Rl "${m}" 2>/dev/null || true
+    fi
+  done
+}
+trap cleanup_on_error ERR
+
+echo "Verifying Kanso OS live images..."
+verify_checksum "${ROOT_SFS}"
+verify_checksum "${TRY_SFS}"
+
+mkdir -p "${LOWER_ROOT}" "${LOWER_TRY}" "${RW_TMPFS}" "${NEXTROOT}"
+
+mount -t squashfs -o ro,loop "${ROOT_SFS}" "${LOWER_ROOT}"
+mount -t squashfs -o ro,loop "${TRY_SFS}" "${LOWER_TRY}"
+mount -t tmpfs -o mode=0755,size=50% tmpfs "${RW_TMPFS}"
+mkdir -p "${RW_TMPFS}/upper" "${RW_TMPFS}/work"
+
+# Stack kanso-try.sfs above kanso-root.sfs with a writable RAM upperdir.
+mount -t overlay overlay \
+  -o "lowerdir=${LOWER_TRY}:${LOWER_ROOT},upperdir=${RW_TMPFS}/upper,workdir=${RW_TMPFS}/work" \
+  "${NEXTROOT}"
+
+# Guarantee world-traversable permissions on root/system dirs so non-root greetd
+# and kanso-live can always exec /usr/lib/kanso/libexec/kanso-start-hyprland.
+chmod 0755 \
+  "${NEXTROOT}" \
+  "${NEXTROOT}/etc" \
+  "${NEXTROOT}/etc/greetd" \
+  "${NEXTROOT}/etc/plymouth" \
+  "${NEXTROOT}/etc/skel" \
+  "${NEXTROOT}/home" \
+  "${NEXTROOT}/usr" \
+  "${NEXTROOT}/usr/lib" \
+  "${NEXTROOT}/usr/lib/kanso" \
+  "${NEXTROOT}/usr/local" \
+  "${NEXTROOT}/usr/local/bin" \
+  "${NEXTROOT}/usr/share" \
+  "${NEXTROOT}/usr/share/kanso" 2>/dev/null || true
+chmod 0644 \
+  "${NEXTROOT}/etc/passwd" \
+  "${NEXTROOT}/etc/group" \
+  "${NEXTROOT}/etc/nsswitch.conf" \
+  "${NEXTROOT}/etc/greetd/config.toml" 2>/dev/null || true
+
+# Ensure systemd-sysusers creates `greeter` if not yet materialized in /etc/passwd.
+chroot "${NEXTROOT}" systemd-sysusers >/dev/null 2>&1 || true
+
+# Create ephemeral kanso-live user inside the RAM overlay (no disk writes).
+LIVE_USER="kanso-live"
+if ! grep -q "^${LIVE_USER}:" "${NEXTROOT}/etc/passwd"; then
+  chroot "${NEXTROOT}" useradd -m -G wheel,video,audio,input,network -s /usr/bin/zsh -c "Kanso Live" "${LIVE_USER}" 2>/dev/null || true
+  chroot "${NEXTROOT}" passwd -d "${LIVE_USER}" 2>/dev/null || true
+fi
+
+# Read optional keyboard layout saved by the installer TUI prior to Try Kanso Live.
+LIVE_XKB_LAYOUT="us"
+if [[ -f /run/kanso-installer/keymap.env ]]; then
+  # shellcheck disable=SC1091
+  source /run/kanso-installer/keymap.env || true
+  LIVE_XKB_LAYOUT="${KANSO_XKB_LAYOUT:-us}"
+fi
+
+# Seed / validate complete Sea Glass dark theme state, wallpaper, GTK palette, and user preferences.
+LIVE_HOME="${NEXTROOT}/home/${LIVE_USER}"
+LIVE_STATE="${LIVE_HOME}/.local/state/kanso"
+THEME_SRC="${NEXTROOT}/usr/share/kanso/themes/sea_glass"
+mkdir -p "${LIVE_STATE}" "${LIVE_HOME}/.config/kanso" "${LIVE_HOME}/.config/hypr"
+printf 'This directory is managed by kanso.\n' > "${LIVE_STATE}/.managed-by-kanso"
+printf 'sea_glass\n' > "${LIVE_STATE}/active-theme"
+printf 'dark\n' > "${LIVE_STATE}/appearance-mode"
+printf '/usr/share/kanso/themes/sea_glass/wp-dark.png\n' > "${LIVE_STATE}/wallpaper-source"
+if [[ -f "${THEME_SRC}/hyprland.lua" ]]; then
+  cp -f "${THEME_SRC}/hyprland.lua" "${LIVE_STATE}/hyprland-theme.lua"
+fi
+if [[ -f "${THEME_SRC}/wp-dark.png" ]]; then
+  cp -fL "${THEME_SRC}/wp-dark.png" "${LIVE_STATE}/current-wallpaper"
+elif [[ -f "${NEXTROOT}/usr/share/kanso/wallpapers/sea-glass-platform-dark.png" ]]; then
+  cp -f "${NEXTROOT}/usr/share/kanso/wallpapers/sea-glass-platform-dark.png" "${LIVE_STATE}/current-wallpaper"
+elif [[ -f "${THEME_SRC}/wp.png" ]]; then
+  cp -fL "${THEME_SRC}/wp.png" "${LIVE_STATE}/current-wallpaper"
+fi
+if [[ -f "${THEME_SRC}/kittycolors.conf" ]]; then
+  cp -f "${THEME_SRC}/kittycolors.conf" "${LIVE_STATE}/kitty-theme.conf"
+fi
+touch "${LIVE_STATE}/hyprland-settings.lua" "${LIVE_STATE}/hyprland-motion.lua"
+
+python3 - "${NEXTROOT}" "${LIVE_HOME}" "${LIVE_XKB_LAYOUT}" <<'PYLIVE' 2>/dev/null || true
+import json
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+nextroot = Path(sys.argv[1])
+home = Path(sys.argv[2])
+xkb_layout = sys.argv[3] or "us"
+
+state = home / ".local" / "state" / "kanso"
+theme_dir = nextroot / "usr" / "share" / "kanso" / "themes" / "sea_glass"
+gtk_json = state / "gtk-apps-theme.json"
+if not gtk_json.is_file() and (theme_dir / "palette.toml").is_file():
+    palette = dict(tomllib.loads((theme_dir / "palette.toml").read_text(encoding="utf-8"))["styling"]["palette"])
+    palette["surface_opacity"] = 0.7
+    palette["theme"] = "sea_glass"
+    palette["material"] = "sea_glass"
+    gtk_json.write_text(json.dumps(palette) + "\n", encoding="utf-8")
+
+prefs_path = home / ".config" / "kanso" / "preferences.json"
+defaults_path = nextroot / "usr" / "share" / "kanso" / "settings" / "defaults.json"
+if prefs_path.is_file():
+    data = json.loads(prefs_path.read_text(encoding="utf-8"))
+elif defaults_path.is_file():
+    data = json.loads(defaults_path.read_text(encoding="utf-8"))
+else:
+    data = {"hyprland": {}, "appearance": {}, "shell": {}}
+data.setdefault("hyprland", {})["input:kb_layout"] = xkb_layout
+data.setdefault("appearance", {}).update(theme="sea_glass", mode="dark")
+data.setdefault("shell", {})["style"] = "sea_glass"
+prefs_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+prefs_path.chmod(0o644)
+
+# Ensure GTK3/GTK4 always start with an installed icon theme in the live session.
+for gtk_ver in ("gtk-3.0", "gtk-4.0"):
+    gtk_dir = home / ".config" / gtk_ver
+    gtk_dir.mkdir(parents=True, exist_ok=True)
+    ini_path = gtk_dir / "settings.ini"
+    if not ini_path.is_file():
+        ini_path.write_text(
+            "[Settings]\n"
+            "gtk-application-prefer-dark-theme=1\n"
+            "gtk-icon-theme-name=Adwaita\n"
+            "gtk-theme-name=Adwaita-dark\n",
+            encoding="utf-8",
+        )
+        ini_path.chmod(0o644)
+
+settings_lua = home / ".config" / "hypr" / "kanso-settings.lua"
+if settings_lua.is_file():
+    lua_text = settings_lua.read_text(encoding="utf-8")
+    updated = re.sub(
+        r'\["input\.kb_layout"\]\s*=\s*"[^"]*"',
+        lambda _m: f'["input.kb_layout"] = {json.dumps(xkb_layout)}',
+        lua_text,
+    )
+    settings_lua.write_text(updated, encoding="utf-8")
+PYLIVE
+
+chroot "${NEXTROOT}" chown -R "${LIVE_USER}:${LIVE_USER}" "/home/${LIVE_USER}" 2>/dev/null || true
+
+# Pass installer payload read-only into live session so "Install Kanso OS" works from desktop.
+mkdir -p "${NEXTROOT}/opt/kanso-iso"
+mount --bind -o ro "${ISO_PAYLOAD_DIR}" "${NEXTROOT}/opt/kanso-iso"
+
+# Give the live session a unique ephemeral machine-id in RAM.
+systemd-machine-id-setup --root="${NEXTROOT}" >/dev/null 2>&1 || true
+
+echo "Starting Kanso OS Live Desktop in memory (no drives modified)..."
+exec 9>&-
+exec systemctl soft-reboot

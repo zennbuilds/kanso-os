@@ -1,0 +1,14 @@
+# The check image depends on these files only.
+*
+!scripts/
+!scripts/ci/
+!scripts/ci/Dockerfile
+!packages/
+!packages/dev-arch.txt
+!native/
+!native/shell/
+!native/shell/Cargo.toml
+!native/shell/Cargo.lock
+!native/shell/build.rs
+!native/shell/src/
+!native/shell/src/**

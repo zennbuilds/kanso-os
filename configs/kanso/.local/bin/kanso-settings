@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+SCRIPT="${HOME:?HOME is not set}/.local/share/kanso/source/scripts/desktop_menu.sh"
+[[ -f "$SCRIPT" ]] || SCRIPT="/usr/lib/kanso/scripts/desktop_menu.sh"
+exec "$SCRIPT" "$@"

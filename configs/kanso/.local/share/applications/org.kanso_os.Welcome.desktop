@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to Kanso OS
+Comment=First-run setup: keyboard, display, Wi-Fi, theme, and essential shortcuts
+Icon=kanso
+Exec=kanso-welcome
+Terminal=false
+Categories=System;Settings;
+Keywords=welcome;onboarding;tour;setup;kanso;first run;getting started;
+StartupNotify=true
+StartupWMClass=org.kanso_os.Welcome

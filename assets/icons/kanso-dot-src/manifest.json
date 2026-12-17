@@ -1,0 +1,838 @@
+{
+  "schema": 1,
+  "name": "Kanso Dot Canonical Icons",
+  "icons": {
+    "shell/wifi": {
+      "category": "shell",
+      "name": "wifi",
+      "spectrum_role": "sky",
+      "aliases": []
+    },
+    "shell/ethernet": {
+      "category": "shell",
+      "name": "ethernet",
+      "spectrum_role": "sky",
+      "aliases": []
+    },
+    "shell/offline": {
+      "category": "shell",
+      "name": "offline",
+      "spectrum_role": "coral",
+      "aliases": []
+    },
+    "shell/bluetooth": {
+      "category": "shell",
+      "name": "bluetooth",
+      "spectrum_role": "sky",
+      "aliases": []
+    },
+    "shell/speaker": {
+      "category": "shell",
+      "name": "speaker",
+      "spectrum_role": "coral",
+      "aliases": []
+    },
+    "shell/speaker-muted": {
+      "category": "shell",
+      "name": "speaker-muted",
+      "spectrum_role": "coral",
+      "aliases": []
+    },
+    "shell/notification": {
+      "category": "shell",
+      "name": "notification",
+      "spectrum_role": "coral",
+      "aliases": []
+    },
+    "shell/notifications-disabled": {
+      "category": "shell",
+      "name": "notifications-disabled",
+      "spectrum_role": "coral",
+      "aliases": []
+    },
+    "shell/sun": {
+      "category": "shell",
+      "name": "sun",
+      "spectrum_role": "butter",
+      "aliases": []
+    },
+    "shell/moon": {
+      "category": "shell",
+      "name": "moon",
+      "spectrum_role": "iris",
+      "aliases": []
+    },
+    "shell/bed": {
+      "category": "shell",
+      "name": "bed",
+      "spectrum_role": "iris",
+      "aliases": []
+    },
+    "shell/awake": {
+      "category": "shell",
+      "name": "awake",
+      "spectrum_role": "butter",
+      "aliases": []
+    },
+    "shell/media": {
+      "category": "shell",
+      "name": "media",
+      "spectrum_role": "coral",
+      "aliases": []
+    },
+    "shell/search": {
+      "category": "shell",
+      "name": "search",
+      "spectrum_role": "iris",
+      "aliases": []
+    },
+    "shell/battery-0": {
+      "category": "shell",
+      "name": "battery-0",
+      "spectrum_role": "coral",
+      "aliases": []
+    },
+    "shell/battery-1": {
+      "category": "shell",
+      "name": "battery-1",
+      "spectrum_role": "coral",
+      "aliases": []
+    },
+    "shell/battery-2": {
+      "category": "shell",
+      "name": "battery-2",
+      "spectrum_role": "butter",
+      "aliases": []
+    },
+    "shell/battery-3": {
+      "category": "shell",
+      "name": "battery-3",
+      "spectrum_role": "mint",
+      "aliases": []
+    },
+    "shell/battery-4": {
+      "category": "shell",
+      "name": "battery-4",
+      "spectrum_role": "mint",
+      "aliases": []
+    },
+    "shell/charge-0": {
+      "category": "shell",
+      "name": "charge-0",
+      "spectrum_role": "mint",
+      "aliases": []
+    },
+    "shell/charge-1": {
+      "category": "shell",
+      "name": "charge-1",
+      "spectrum_role": "mint",
+      "aliases": []
+    },
+    "shell/charge-2": {
+      "category": "shell",
+      "name": "charge-2",
+      "spectrum_role": "mint",
+      "aliases": []
+    },
+    "shell/charge-3": {
+      "category": "shell",
+      "name": "charge-3",
+      "spectrum_role": "mint",
+      "aliases": []
+    },
+    "shell/charge-4": {
+      "category": "shell",
+      "name": "charge-4",
+      "spectrum_role": "mint",
+      "aliases": []
+    },
+    "shell/orbit": {
+      "category": "shell",
+      "name": "orbit",
+      "spectrum_role": "iris",
+      "aliases": []
+    },
+    "shell/spark": {
+      "category": "shell",
+      "name": "spark",
+      "spectrum_role": "iris",
+      "aliases": []
+    },
+    "shell/shooting-star": {
+      "category": "shell",
+      "name": "shooting-star",
+      "spectrum_role": "iris",
+      "aliases": []
+    },
+    "shell/dot-emblem": {
+      "category": "shell",
+      "name": "dot-emblem",
+      "spectrum_role": "iris",
+      "aliases": []
+    },
+    "categories/preferences-system": {
+      "category": "categories",
+      "name": "preferences-system",
+      "spectrum_role": "iris",
+      "aliases": [
+        "org.gnome.Settings",
+        "systemsettings",
+        "preferences-other"
+      ]
+    },
+    "categories/preferences-desktop-theme": {
+      "category": "categories",
+      "name": "preferences-desktop-theme",
+      "spectrum_role": "iris",
+      "aliases": [
+        "preferences-desktop-appearance",
+        "preferences-color",
+        "preferences-desktop-wallpaper"
+      ]
+    },
+    "categories/preferences-desktop-display": {
+      "category": "categories",
+      "name": "preferences-desktop-display",
+      "spectrum_role": "sky",
+      "aliases": [
+        "video-display",
+        "display",
+        "preferences-desktop-displays"
+      ]
+    },
+    "categories/network-wireless": {
+      "category": "categories",
+      "name": "network-wireless",
+      "spectrum_role": "sky",
+      "aliases": [
+        "network-workgroup",
+        "preferences-system-network",
+        "nm-device-wireless"
+      ]
+    },
+    "categories/bluetooth": {
+      "category": "categories",
+      "name": "bluetooth",
+      "spectrum_role": "sky",
+      "aliases": [
+        "preferences-system-bluetooth",
+        "blueman"
+      ]
+    },
+    "categories/audio-speakers": {
+      "category": "categories",
+      "name": "audio-speakers",
+      "spectrum_role": "coral",
+      "aliases": [
+        "multimedia-volume-control",
+        "audio-card",
+        "preferences-sound"
+      ]
+    },
+    "categories/battery": {
+      "category": "categories",
+      "name": "battery",
+      "spectrum_role": "mint",
+      "aliases": [
+        "preferences-system-power",
+        "xfce4-power-manager-settings",
+        "gnome-power-manager"
+      ]
+    },
+    "categories/input-keyboard": {
+      "category": "categories",
+      "name": "input-keyboard",
+      "spectrum_role": "iris",
+      "aliases": [
+        "preferences-desktop-keyboard",
+        "preferences-desktop-keyboard-shortcuts"
+      ]
+    },
+    "categories/input-mouse": {
+      "category": "categories",
+      "name": "input-mouse",
+      "spectrum_role": "butter",
+      "aliases": [
+        "preferences-desktop-peripherals",
+        "input-touchpad"
+      ]
+    },
+    "categories/preferences-desktop-notification": {
+      "category": "categories",
+      "name": "preferences-desktop-notification",
+      "spectrum_role": "coral",
+      "aliases": [
+        "preferences-system-notifications",
+        "notifications"
+      ]
+    },
+    "categories/audio-input-microphone": {
+      "category": "categories",
+      "name": "audio-input-microphone",
+      "spectrum_role": "coral",
+      "aliases": [
+        "microphone",
+        "preferences-desktop-speech"
+      ]
+    },
+    "categories/drive-harddisk": {
+      "category": "categories",
+      "name": "drive-harddisk",
+      "spectrum_role": "mint",
+      "aliases": [
+        "drive-harddisk-solidstate",
+        "org.gnome.DiskUtility",
+        "system-backup"
+      ]
+    },
+    "categories/system-software-update": {
+      "category": "categories",
+      "name": "system-software-update",
+      "spectrum_role": "butter",
+      "aliases": [
+        "software-update-available",
+        "update-manager",
+        "system-software-install"
+      ]
+    },
+    "categories/security-high": {
+      "category": "categories",
+      "name": "security-high",
+      "spectrum_role": "mint",
+      "aliases": [
+        "preferences-system-privacy",
+        "security-medium",
+        "dialog-password"
+      ]
+    },
+    "categories/application-x-addon": {
+      "category": "categories",
+      "name": "application-x-addon",
+      "spectrum_role": "iris",
+      "aliases": [
+        "preferences-plugin",
+        "extensions",
+        "package-x-generic"
+      ]
+    },
+    "places/folder": {
+      "category": "places",
+      "name": "folder",
+      "spectrum_role": "mint",
+      "aliases": [
+        "inode-directory",
+        "folder-open",
+        "folder-visiting"
+      ]
+    },
+    "places/folder-home": {
+      "category": "places",
+      "name": "folder-home",
+      "spectrum_role": "mint",
+      "aliases": [
+        "user-home",
+        "go-home"
+      ]
+    },
+    "places/folder-documents": {
+      "category": "places",
+      "name": "folder-documents",
+      "spectrum_role": "mint",
+      "aliases": [
+        "x-office-document",
+        "folder-txt"
+      ]
+    },
+    "places/folder-downloads": {
+      "category": "places",
+      "name": "folder-downloads",
+      "spectrum_role": "sky",
+      "aliases": [
+        "folder-download",
+        "emblem-downloads"
+      ]
+    },
+    "places/folder-pictures": {
+      "category": "places",
+      "name": "folder-pictures",
+      "spectrum_role": "butter",
+      "aliases": [
+        "folder-images",
+        "folder-photo"
+      ]
+    },
+    "places/folder-music": {
+      "category": "places",
+      "name": "folder-music",
+      "spectrum_role": "coral",
+      "aliases": [
+        "folder-sound",
+        "audio-x-generic"
+      ]
+    },
+    "places/folder-videos": {
+      "category": "places",
+      "name": "folder-videos",
+      "spectrum_role": "coral",
+      "aliases": [
+        "folder-video",
+        "video-x-generic"
+      ]
+    },
+    "places/user-trash": {
+      "category": "places",
+      "name": "user-trash",
+      "spectrum_role": "iris",
+      "aliases": [
+        "user-trash-full",
+        "edit-delete"
+      ]
+    },
+    "places/text-x-generic": {
+      "category": "places",
+      "name": "text-x-generic",
+      "spectrum_role": "iris",
+      "aliases": [
+        "text-plain",
+        "application-text"
+      ]
+    },
+    "places/image-x-generic": {
+      "category": "places",
+      "name": "image-x-generic",
+      "spectrum_role": "butter",
+      "aliases": [
+        "image-png",
+        "image-jpeg"
+      ]
+    },
+    "apps/utilities-terminal": {
+      "category": "apps",
+      "name": "utilities-terminal",
+      "spectrum_role": "iris",
+      "aliases": [
+        "kitty",
+        "Alacritty",
+        "org.wezfurlong.wezterm",
+        "foot",
+        "gnome-terminal",
+        "konsole",
+        "terminal"
+      ]
+    },
+    "apps/system-file-manager": {
+      "category": "apps",
+      "name": "system-file-manager",
+      "spectrum_role": "mint",
+      "override_whitesur": true,
+      "aliases": [
+        "dolphin",
+        "org.kde.dolphin",
+        "org.gnome.Nautilus",
+        "nautilus",
+        "thunar",
+        "nemo",
+        "file-manager"
+      ]
+    },
+    "apps/org.kanso_os.Backup": {
+      "category": "apps",
+      "name": "org.kanso_os.Backup",
+      "spectrum_role": "mint",
+      "override_whitesur": true,
+      "aliases": []
+    },
+    "apps/text-editor": {
+      "category": "apps",
+      "name": "text-editor",
+      "spectrum_role": "iris",
+      "aliases": [
+        "org.gnome.TextEditor",
+        "kate",
+        "gedit",
+        "accessories-text-editor",
+        "mousepad"
+      ]
+    },
+    "apps/accessories-calculator": {
+      "category": "apps",
+      "name": "accessories-calculator",
+      "spectrum_role": "butter",
+      "aliases": [
+        "org.gnome.Calculator",
+        "kcalc",
+        "calculator"
+      ]
+    },
+    "apps/utilities-system-monitor": {
+      "category": "apps",
+      "name": "utilities-system-monitor",
+      "spectrum_role": "mint",
+      "aliases": [
+        "org.gnome.SystemMonitor",
+        "btop",
+        "htop",
+        "ksysguard",
+        "plasma-systemmonitor"
+      ]
+    },
+    "apps/accessories-screenshot": {
+      "category": "apps",
+      "name": "accessories-screenshot",
+      "spectrum_role": "butter",
+      "aliases": [
+        "org.gnome.Screenshot",
+        "flameshot",
+        "spectacle",
+        "applets-screenshooter"
+      ]
+    },
+    "apps/clipboard": {
+      "category": "apps",
+      "name": "clipboard",
+      "spectrum_role": "butter",
+      "aliases": [
+        "edit-paste",
+        "klipper",
+        "copyq"
+      ]
+    },
+    "apps/calendar": {
+      "category": "apps",
+      "name": "calendar",
+      "spectrum_role": "coral",
+      "aliases": [
+        "org.gnome.Calendar",
+        "office-calendar",
+        "x-office-calendar"
+      ]
+    },
+    "apps/clock": {
+      "category": "apps",
+      "name": "clock",
+      "spectrum_role": "butter",
+      "aliases": [
+        "org.gnome.clocks",
+        "preferences-system-time",
+        "clock"
+      ]
+    },
+    "apps/weather": {
+      "category": "apps",
+      "name": "weather",
+      "spectrum_role": "sky",
+      "aliases": [
+        "org.gnome.Weather",
+        "weather-clear",
+        "weather-few-clouds"
+      ]
+    },
+    "apps/document-viewer": {
+      "category": "apps",
+      "name": "document-viewer",
+      "spectrum_role": "mint",
+      "override_whitesur": true,
+      "aliases": [
+        "evince",
+        "org.gnome.Evince",
+        "okular",
+        "org.kde.okular",
+        "org.gnome.Papers",
+        "accessories-dictionary",
+        "books",
+        "gnome-books",
+        "org.gnome.Books",
+        "foliate",
+        "com.github.johnfactotum.Foliate"
+      ]
+    },
+    "apps/image-viewer": {
+      "category": "apps",
+      "name": "image-viewer",
+      "spectrum_role": "butter",
+      "aliases": [
+        "loupe",
+        "org.gnome.Loupe",
+        "gwenview",
+        "org.kde.gwenview",
+        "eog",
+        "imv"
+      ]
+    },
+    "apps/archive-manager": {
+      "category": "apps",
+      "name": "archive-manager",
+      "spectrum_role": "butter",
+      "aliases": [
+        "org.gnome.FileRoller",
+        "ark",
+        "org.kde.ark",
+        "application-x-archive"
+      ]
+    },
+    "apps/firefox": {
+      "category": "apps",
+      "name": "firefox",
+      "spectrum_role": "coral",
+      "aliases": [
+        "org.mozilla.firefox",
+        "firefox-esr",
+        "firefox-developer-edition",
+        "navigator",
+        "web-browser"
+      ]
+    },
+    "apps/chromium": {
+      "category": "apps",
+      "name": "chromium",
+      "spectrum_role": "sky",
+      "aliases": [
+        "chromium-browser",
+        "google-chrome",
+        "com.google.Chrome",
+        "org.chromium.Chromium"
+      ]
+    },
+    "apps/zen-browser": {
+      "category": "apps",
+      "name": "zen-browser",
+      "spectrum_role": "iris",
+      "aliases": [
+        "zen",
+        "app.zen_browser.zen",
+        "zen-alpha"
+      ]
+    },
+    "apps/brave": {
+      "category": "apps",
+      "name": "brave",
+      "spectrum_role": "coral",
+      "aliases": [
+        "brave-browser",
+        "com.brave.Browser"
+      ]
+    },
+    "apps/vscode": {
+      "category": "apps",
+      "name": "vscode",
+      "spectrum_role": "sky",
+      "aliases": [
+        "code",
+        "visual-studio-code",
+        "code-oss",
+        "vscodium",
+        "com.visualstudio.code"
+      ]
+    },
+    "apps/neovim": {
+      "category": "apps",
+      "name": "neovim",
+      "spectrum_role": "mint",
+      "aliases": [
+        "nvim",
+        "io.neovim.nvim",
+        "vim",
+        "gvim"
+      ]
+    },
+    "apps/helix": {
+      "category": "apps",
+      "name": "helix",
+      "spectrum_role": "iris",
+      "aliases": [
+        "hx",
+        "helix-editor"
+      ]
+    },
+    "apps/git": {
+      "category": "apps",
+      "name": "git",
+      "spectrum_role": "coral",
+      "aliases": [
+        "lazygit",
+        "gitg",
+        "git-cola",
+        "github-desktop"
+      ]
+    },
+    "apps/docker": {
+      "category": "apps",
+      "name": "docker",
+      "spectrum_role": "sky",
+      "aliases": [
+        "podman",
+        "containers",
+        "io.podman_desktop.PodmanDesktop"
+      ]
+    },
+    "apps/spotify": {
+      "category": "apps",
+      "name": "spotify",
+      "spectrum_role": "mint",
+      "aliases": [
+        "com.spotify.Client",
+        "spotify-client",
+        "spotify-launcher"
+      ]
+    },
+    "apps/music-player": {
+      "category": "apps",
+      "name": "music-player",
+      "spectrum_role": "coral",
+      "aliases": [
+        "rhythmbox",
+        "org.gnome.Music",
+        "elisa",
+        "clementine",
+        "amberol",
+        "multimedia-audio-player"
+      ]
+    },
+    "apps/video-player": {
+      "category": "apps",
+      "name": "video-player",
+      "spectrum_role": "coral",
+      "aliases": [
+        "mpv",
+        "io.mpv.Mpv",
+        "vlc",
+        "org.videolan.VLC",
+        "totem",
+        "org.gnome.Showtime",
+        "multimedia-video-player"
+      ]
+    },
+    "apps/obs-studio": {
+      "category": "apps",
+      "name": "obs-studio",
+      "spectrum_role": "iris",
+      "aliases": [
+        "com.obsproject.Studio",
+        "obs"
+      ]
+    },
+    "apps/gimp": {
+      "category": "apps",
+      "name": "gimp",
+      "spectrum_role": "butter",
+      "aliases": [
+        "org.gimp.GIMP",
+        "krita",
+        "org.kde.krita",
+        "inkscape",
+        "org.inkscape.Inkscape"
+      ]
+    },
+    "apps/blender": {
+      "category": "apps",
+      "name": "blender",
+      "spectrum_role": "butter",
+      "aliases": [
+        "org.blender.Blender"
+      ]
+    },
+    "apps/discord": {
+      "category": "apps",
+      "name": "discord",
+      "spectrum_role": "iris",
+      "aliases": [
+        "vesktop",
+        "dev.vencord.Vesktop",
+        "com.discordapp.Discord",
+        "webcord"
+      ]
+    },
+    "apps/telegram": {
+      "category": "apps",
+      "name": "telegram",
+      "spectrum_role": "sky",
+      "aliases": [
+        "org.telegram.desktop",
+        "telegram-desktop",
+        "ayugram"
+      ]
+    },
+    "apps/signal": {
+      "category": "apps",
+      "name": "signal",
+      "spectrum_role": "sky",
+      "aliases": [
+        "signal-desktop",
+        "org.signal.Signal"
+      ]
+    },
+    "apps/mail": {
+      "category": "apps",
+      "name": "mail",
+      "spectrum_role": "sky",
+      "aliases": [
+        "thunderbird",
+        "org.mozilla.Thunderbird",
+        "internet-mail",
+        "geary",
+        "evolution"
+      ]
+    },
+    "apps/obsidian": {
+      "category": "apps",
+      "name": "obsidian",
+      "spectrum_role": "iris",
+      "aliases": [
+        "md.obsidian.Obsidian",
+        "logseq",
+        "joplin",
+        "accessories-notes"
+      ]
+    },
+    "apps/libreoffice-writer": {
+      "category": "apps",
+      "name": "libreoffice-writer",
+      "spectrum_role": "sky",
+      "aliases": [
+        "libreoffice-startcenter",
+        "org.libreoffice.LibreOffice.writer"
+      ]
+    },
+    "apps/libreoffice-calc": {
+      "category": "apps",
+      "name": "libreoffice-calc",
+      "spectrum_role": "mint",
+      "aliases": [
+        "org.libreoffice.LibreOffice.calc",
+        "x-office-spreadsheet"
+      ]
+    },
+    "apps/libreoffice-impress": {
+      "category": "apps",
+      "name": "libreoffice-impress",
+      "spectrum_role": "coral",
+      "aliases": [
+        "org.libreoffice.LibreOffice.impress",
+        "x-office-presentation"
+      ]
+    },
+    "apps/steam": {
+      "category": "apps",
+      "name": "steam",
+      "spectrum_role": "iris",
+      "aliases": [
+        "com.valvesoftware.Steam",
+        "lutris",
+        "heroic",
+        "applications-games"
+      ]
+    },
+    "apps/openclaw": {
+      "category": "apps",
+      "name": "openclaw",
+      "spectrum_role": "coral",
+      "override_whitesur": true,
+      "aliases": [
+        "ai.openclaw.Desktop",
+        "ai.openclaw.desktop",
+        "openclaw-desktop",
+        "kanso-openclaw"
+      ]
+    }
+  }
+}

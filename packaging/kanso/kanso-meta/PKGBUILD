@@ -1,0 +1,139 @@
+# Maintainer: Kanso OS <packaging@kanso-os.org>
+# Complete Kanso OS desktop metapackage: ties all kanso-* packages and curated Arch runtime deps.
+# Intentionally excludes developer build tooling (base-devel, rustup, stow) from user installs.
+
+pkgname=kanso-meta
+pkgver=0.1.0
+pkgrel=2
+pkgdesc='Kanso OS desktop metapackage (all kanso-* components and curated Arch runtime dependencies)'
+arch=('any')
+url='https://github.com/zennbuilds/kanso-os'
+license=('MIT')
+depends=(
+  # Kanso OS native package suite
+  'kanso-defaults'
+  'kanso-greeter'
+  'kanso-plymouth'
+  'kanso-release'
+  'kanso-settings'
+  'kanso-shell'
+  'kanso-themes'
+
+  # Core Hyprland session and Wayland runtime (from packages/pacman.txt)
+  'at-spi2-core'
+  'awww'
+  'hyprcursor'
+  'hypridle'
+  'hyprland'
+  'hyprlock'
+  'hyprsunset'
+  'kitty'
+  'libx11'
+  'libxi'
+  'libxkbcommon'
+  'nodejs'
+  'npm'
+  'wayland'
+  'wayland-protocols'
+  'xdg-desktop-portal'
+  'xdg-desktop-portal-gtk'
+  'xdg-desktop-portal-hyprland'
+
+  # Audio, network, Bluetooth, power, and desktop integration
+  'blueman'
+  'bluez'
+  'bluez-utils'
+  'brightnessctl'
+  'libnotify'
+  'libpulse'
+  'networkmanager'
+  'networkmanager-openvpn'
+  'nm-connection-editor'
+  'pacman-contrib'
+  'pavucontrol'
+  'pipewire'
+  'pipewire-pulse'
+  'playerctl'
+  'polkit'
+  'polkit-kde-agent'
+  'tuned'
+  'tuned-ppd'
+  'inotify-tools'
+  'psmisc'
+  'upower'
+  'wireplumber'
+  'zram-generator'
+
+  # Display, shell, search, and Wayland utilities
+  'file'
+  'grim'
+  'tesseract'
+  'tesseract-data-eng'
+  'imagemagick'
+  'jq'
+  'kanshi'
+  'lm_sensors'
+  'ripgrep'
+  'wl-clipboard'
+  'wtype'
+  'xdg-utils'
+  'zsh-syntax-highlighting'
+
+  # File manager, terminal, editor, GTK4, and backup runtime
+  'adwaita-icon-theme'
+  'adwaita-icon-theme-legacy'
+  'ark'
+  'croc'
+  'dolphin'
+  'kdialog'
+  'eza'
+  'fastfetch'
+  'fzf'
+  'git'
+  'gtk4'
+  'gtk4-layer-shell'
+  'gvfs'
+  'helix'
+  'kvantum'
+  'libadwaita'
+  'loupe'
+  'ebook-tools' # EPUB support for optional Okular
+  'neovim'
+  'python'
+  'python-cairo'
+  'python-gobject'
+  'python-pillow'
+  'qt6ct'
+  'rclone'
+  'restic'
+  'showtime'
+  'zoxide'
+  'zsh'
+
+  # Typography
+  'noto-fonts'
+  'inter-font'
+  'noto-fonts-emoji'
+  'ttf-iosevka-nerd'
+  'ttf-jetbrains-mono-nerd'
+  'ttf-nerd-fonts-symbols'
+)
+optdepends=(
+  'kanso-material: Optional Hyprland C++ glass-refraction compositor plugin'
+  'whitesur-icon-theme: Prebuilt WhiteSur icon theme for runtime tinting'
+)
+
+package() {
+  local src="${KANSO_SRC_ROOT:-${startdir}/../../..}"
+  install -Dm644 "${src}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/kanso/meta-manifest.txt" <<'MANIFEST'
+kanso-release
+kanso-themes
+kanso-plymouth
+kanso-material
+kanso-shell
+kanso-greeter
+kanso-defaults
+kanso-settings
+MANIFEST
+}

@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+Target = kanso-release
+
+[Action]
+Description = Updating Kanso OS identification (/usr/lib/os-release)...
+When = PostTransaction
+Exec = /usr/bin/install -Dm644 /usr/lib/kanso/os-release /usr/lib/os-release

@@ -1,0 +1,11 @@
+[Unit]
+Description=Desktop wallpaper
+PartOf=kanso-desktop-session.target
+Before=kanso-live-wallpaper.service
+
+[Service]
+Type=simple
+ExecStart=python %h/.local/share/kanso/source/scripts/desktop_wallpaper.py
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5

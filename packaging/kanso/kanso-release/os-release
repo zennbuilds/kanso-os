@@ -1,0 +1,13 @@
+NAME="Kanso OS"
+PRETTY_NAME="Kanso OS"
+ID=kanso
+ID_LIKE=arch
+BUILD_ID=rolling
+VERSION_ID="0.1.0-beta.1"
+VERSION="0.1.0-beta.1 (Public Beta 1)"
+ANSI_COLOR="38;2;98;214;245"
+HOME_URL="https://github.com/zennbuilds/kanso-os"
+DOCUMENTATION_URL="https://kanso-os.pages.dev"
+SUPPORT_URL="https://github.com/zennbuilds/kanso-os/issues"
+BUG_REPORT_URL="https://github.com/zennbuilds/kanso-os/issues/new?template=bug_report.md"
+LOGO=kanso

@@ -1,0 +1,10 @@
+[Unit]
+Description=First desktop setup
+PartOf=kanso-desktop-session.target
+After=kanso-shell.service
+ConditionPathExists=%h/.local/state/kanso/onboarding-pending
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/kanso-welcome
+TimeoutStopSec=5

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=Configure your Kanso OS desktop
+Icon=preferences-desktop-symbolic
+Exec=kanso-settings
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=desktop;themes;wallpaper;shortcuts;sound;network;bluetooth;
+StartupNotify=true
+StartupWMClass=org.kanso_os.Settings

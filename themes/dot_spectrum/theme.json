@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "dot_spectrum",
+  "name": "Dot Spectrum",
+  "source": {
+    "author": "Kanso OS",
+    "license": "LicenseRef-Kanso-Artwork; bundled fonts under SIL OFL 1.1",
+    "wallpaper": "Original 4K pastel-spectrum ASCII chiaroscuro wallpapers."
+  },
+  "palettes": {
+    "dark": {
+      "bg": "#0b0c10",
+      "surface": "#161820",
+      "elevated": "#232632",
+      "fg": "#f5f6fa",
+      "fg-muted": "#a7abbc",
+      "primary": "#b89eff",
+      "red": "#ff9494",
+      "yellow": "#f5d98a",
+      "green": "#8ce5ba",
+      "blue": "#8ec8ff"
+    },
+    "light": {
+      "bg": "#eeeff4",
+      "surface": "#ffffff",
+      "elevated": "#e1e3ec",
+      "fg": "#14151c",
+      "fg-muted": "#4c4f61",
+      "primary": "#6748c7",
+      "red": "#c43e52",
+      "yellow": "#8d6200",
+      "green": "#1c7252",
+      "blue": "#2b61b8"
+    }
+  },
+  "typography": {
+    "body": "Inter",
+    "display": "Doto",
+    "bar": "Doto Black 15"
+  }
+}

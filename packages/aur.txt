@@ -1,0 +1,8 @@
+# AUR packages used by the active Hyprland configuration, including binary
+# and -git theme packages.
+# yay is intentionally opt-in for community AUR packages (never mixed into official Kanso OS updates).
+zen-browser-bin
+oh-my-posh
+rose-pine-hyprcursor
+whitesur-icon-theme-git
+kvantum-theme-catppuccin-git

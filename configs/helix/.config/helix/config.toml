@@ -1,0 +1,11 @@
+theme = "gruvbox"
+
+[editor]
+line-number = "relative"
+mouse = false
+scrolloff=5
+
+[editor.cursor-shape]
+insert = "bar"
+normal = "block"
+select = "underline"

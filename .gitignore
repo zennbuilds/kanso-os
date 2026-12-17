@@ -1,0 +1,21 @@
+# Machine-local user state and personal overrides
+settings/preferences.json
+.local-state/
+assets/wallpapers/
+
+# Build outputs and artifacts
+dist/
+*.iso
+*.iso.sha256
+*.sfs
+*.sfs.sha256
+*.pkg.tar.zst
+*.pkg.tar.zst.sig
+
+# Python, Rust, and editor caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+native/shell/target/
+.DS_Store

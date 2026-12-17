@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT="$HOME/.local/share/kanso/source/scripts/openclaw_runtime.py"
+[[ -f "$SCRIPT" ]] || SCRIPT="/usr/lib/kanso/scripts/openclaw_runtime.py"
+exec python "$SCRIPT" "$@"

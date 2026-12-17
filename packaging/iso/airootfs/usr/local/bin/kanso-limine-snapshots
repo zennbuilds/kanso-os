@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Regenerate bootable Btrfs snapshot entries inside Limine configuration (limine.conf).
+set -euo pipefail
+
+LIMINE_CONF="${1:-/boot/limine/limine.conf}"
+if [[ -z "${1:-}" && -f /boot/EFI/Kanso/limine.conf ]]; then
+  LIMINE_CONF=/boot/EFI/Kanso/limine.conf
+fi
+SNAPSHOT_DIR="${2:-/.snapshots}"
+
+if [[ ! -f "${LIMINE_CONF}" ]]; then
+  echo "ERROR: Limine config not found: ${LIMINE_CONF}" >&2
+  exit 1
+fi
+
+python3 - "${LIMINE_CONF}" "${SNAPSHOT_DIR}" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+conf_path = Path(sys.argv[1])
+snap_root = Path(sys.argv[2])
+text = conf_path.read_text(encoding="utf-8")
+
+marker_start = "# --- KANSO-SNAPSHOTS-START ---"
+marker_end = "# --- KANSO-SNAPSHOTS-END ---"
+
+header_text = text.split(marker_start, 1)[0]
+
+# Extract root=/rd.luks.name= prefix and optional ucode module_path from the primary /Kanso OS stanza.
+root_tokens: list[str] = []
+ucode_line: str | None = None
+in_primary = False
+for raw_line in header_text.splitlines():
+    stripped = raw_line.strip()
+    if stripped.startswith("/") and not stripped.startswith("//"):
+        in_primary = stripped == "/Kanso OS"
+        continue
+    if not in_primary:
+        continue
+    if stripped.startswith("cmdline:"):
+        cmdline_val = stripped.split(":", 1)[1].strip()
+        for tok in cmdline_val.split():
+            if tok.startswith(("rd.luks.name=", "root=")):
+                root_tokens.append(tok)
+    elif stripped.startswith("module_path:") and "ucode" in stripped:
+        ucode_line = f"    {stripped}"
+
+if not root_tokens:
+    try:
+        proc_cmdline = Path("/proc/cmdline").read_text(encoding="utf-8").split()
+        root_tokens = [tok for tok in proc_cmdline if tok.startswith(("rd.luks.name=", "root="))]
+    except OSError:
+        root_tokens = []
+
+if not root_tokens:
+    # Fallback regex across the whole config header.
+    for match in re.finditer(r"(?:rd\.luks\.name=\S+|root=\S+)", header_text):
+        tok = match.group(0)
+        if tok not in root_tokens:
+            root_tokens.append(tok)
+
+def build_cmdline(subvol: str) -> str:
+    tokens = [*root_tokens, f"rootflags=subvol={subvol}", "ro", "quiet", "splash", "loglevel=3", "rd.udev.log_level=3"]
+    return " ".join(tokens)
+
+snapshots = []
+if snap_root.is_dir():
+    for entry in sorted(snap_root.iterdir(), reverse=True):
+        if entry.is_dir():
+            snapshots.append(entry.name)
+
+lines = [marker_start, "/+Kanso OS Snapshots"]
+lines.extend([
+    "    //Factory Baseline (@factory)",
+    "    protocol: linux",
+    "    path: boot():/vmlinuz-linux",
+    f"    cmdline: {build_cmdline('@factory')}",
+])
+if ucode_line:
+    lines.append(ucode_line)
+lines.append("    module_path: boot():/initramfs-linux.img")
+
+for name in snapshots[:8]:
+    lines.extend([
+        f"    //Snapshot {name}",
+        "    protocol: linux",
+        "    path: boot():/vmlinuz-linux",
+        f"    cmdline: {build_cmdline(f'@snapshots/{name}')}",
+    ])
+    if ucode_line:
+        lines.append(ucode_line)
+    lines.append("    module_path: boot():/initramfs-linux.img")
+lines.append(marker_end)
+block = "\n".join(lines) + "\n"
+
+if marker_start in text and marker_end in text:
+    before = text.split(marker_start, 1)[0]
+    after = text.split(marker_end, 1)[1].lstrip("\n")
+    updated = before + block + after
+else:
+    updated = text.rstrip("\n") + "\n\n" + block
+
+conf_path.write_text(updated, encoding="utf-8")
+PY

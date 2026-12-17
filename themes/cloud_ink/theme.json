@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "cloud_ink",
+  "name": "Cloud Ink",
+  "source": {
+    "author": "Kanso OS",
+    "license": "LicenseRef-Kanso-Artwork; bundled fonts under SIL OFL 1.1",
+    "wallpaper": "Original 4K day and night cloud scroll wallpapers."
+  },
+  "palettes": {
+    "dark": {
+      "bg": "#101d25",
+      "surface": "#172a33",
+      "elevated": "#233943",
+      "fg": "#f4ebdb",
+      "fg-muted": "#b6c9bc",
+      "primary": "#81c9b2",
+      "red": "#ef947e",
+      "yellow": "#ebbf82",
+      "green": "#aace9d",
+      "blue": "#91bdd1"
+    },
+    "light": {
+      "bg": "#f5ecdb",
+      "surface": "#fff4e1",
+      "elevated": "#e8ddc7",
+      "fg": "#142e30",
+      "fg-muted": "#435b55",
+      "primary": "#22685f",
+      "red": "#a93736",
+      "yellow": "#805331",
+      "green": "#326949",
+      "blue": "#355c76"
+    }
+  },
+  "typography": {
+    "body": "Adwaita Sans",
+    "display": "Noto Serif",
+    "bar": "Adwaita Sans Semi-Bold 10"
+  }
+}

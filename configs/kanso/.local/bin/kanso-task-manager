@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+SCRIPT="${HOME:?HOME is not set}/.local/share/kanso/source/scripts/task_manager.sh"
+[[ -f "$SCRIPT" ]] || SCRIPT="/usr/lib/kanso/scripts/task_manager.sh"
+exec "$SCRIPT" "$@"

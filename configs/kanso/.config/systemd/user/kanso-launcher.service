@@ -1,0 +1,12 @@
+[Unit]
+Description=Desktop launcher
+PartOf=kanso-desktop-session.target
+StartLimitIntervalSec=30
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/kanso/source/scripts/app_launcher.sh --warm
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5

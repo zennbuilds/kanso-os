@@ -1,0 +1,2 @@
+# Manual Settings changes use the same output manager as automatic profiles.
+include ~/.local/share/kanso/source/configs/kanshi/.config/kanshi/kanso-settings.conf

@@ -1,0 +1,3 @@
+[Unit]
+Description=Desktop shell and utility surfaces
+Wants=kanso-shell.service kanso-launcher.service kanso-power-menu.service kanso-switcher.service kanso-wallpaper.service kanso-live-wallpaper.service kanso-welcome.service kanso-power.service

@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Kanso OS
+Description=Zero-delay minimal geometric boot splash for Kanso OS
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/kanso
+ScriptFile=/usr/share/plymouth/themes/kanso/kanso.script

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+
+  <circle cx="10.5" cy="10.5" r="6" fill="none" stroke="{{LAYER_3}}" stroke-width="2"/>
+  <path d="M15.2 15.2 L20 20" fill="none" stroke="{{LAYER_3}}" stroke-width="2.1" stroke-linecap="round"/>
+  <circle cx="10.5" cy="10.5" r="1.4" fill="{{LAYER_2}}"/>
+</svg>

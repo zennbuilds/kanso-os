@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "cloud",
+  "name": "Cloud Real",
+  "source": {
+    "author": "Kanso OS",
+    "license": "LicenseRef-Kanso-Artwork; bundled fonts under SIL OFL 1.1",
+    "wallpaper": "Original 4K day and night cloudscape wallpapers."
+  },
+  "palettes": {
+    "dark": {
+      "bg": "#0b1224",
+      "surface": "#131e38",
+      "elevated": "#1d2c4f",
+      "fg": "#f3f7ff",
+      "fg-muted": "#b3c6e8",
+      "primary": "#7aa8ff",
+      "red": "#ff7c8e",
+      "yellow": "#f6cf83",
+      "green": "#72d9a8",
+      "blue": "#7ab8ff"
+    },
+    "light": {
+      "bg": "#f4f8ff",
+      "surface": "#e7f0ff",
+      "elevated": "#d6e5ff",
+      "fg": "#0d1f47",
+      "fg-muted": "#355084",
+      "primary": "#2252d6",
+      "red": "#c9344c",
+      "yellow": "#9a6700",
+      "green": "#1f6f50",
+      "blue": "#1b5fd1"
+    }
+  },
+  "typography": {
+    "body": "Plus Jakarta Sans",
+    "display": "Fraunces",
+    "bar": "Plus Jakarta Sans Semi-Bold 10"
+  }
+}

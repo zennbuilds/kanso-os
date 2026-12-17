@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "repository": "https://github.com/zennbuilds/kanso-wallpapers",
+  "tag": "v0.1.0-beta.1",
+  "commit": "96b1fd69d75af8069ad497d64d42008fba8254b8",
+  "tarball_url": "https://github.com/zennbuilds/kanso-wallpapers/archive/refs/tags/v0.1.0-beta.1.tar.gz",
+  "files": {
+    "catppuccin-balcony-dark.png": {
+      "sha256": "621472702b89f2038ea21e65d229e32a6e9d3be2ff2a612d9c775bfa961390e8",
+      "bytes": 9850917
+    },
+    "catppuccin-balcony-light.png": {
+      "sha256": "20bdb9803c7ea433794e3e92ea81a6c1589916df6414e67d9240179a74775d45",
+      "bytes": 9428051
+    },
+    "catppuccin-ceramic-dark.png": {
+      "sha256": "ac64b416c44d4aa2d1233c564410c590524d4fd30474f4584709629c65308774",
+      "bytes": 7203943
+    },
+    "catppuccin-ceramic-light.png": {
+      "sha256": "e49b87e3a153e4c360469fea40ab2efbd4c033feb89cc9b4c9e1a6584511347b",
+      "bytes": 6244388
+    },
+    "catppuccin-terraces-clear-dark.png": {
+      "sha256": "0b0542e30c4c68b9ded7f969df34d470c35d49c82aa59b87e46b46283a3995fd",
+      "bytes": 9877609
+    },
+    "catppuccin-terraces-clear-light.png": {
+      "sha256": "4b58f1dafb5532bca2c5ead51a1d6a21e02fde6a1dc64c1f0977a5af089802aa",
+      "bytes": 9569789
+    },
+    "catppuccin-terraces-cloudy-dark.png": {
+      "sha256": "cd7e48f4dec4bd30d5735bf6ac7d5aa89f29f5d10ce8d5e15b525d588b4dedb9",
+      "bytes": 9256242
+    },
+    "catppuccin-terraces-cloudy-light.png": {
+      "sha256": "73b2d2388fb9d42ab3ab7ede5e076333721902b7635ed91c58bccd586cccc37a",
+      "bytes": 9794150
+    },
+    "cloud-ink-scroll-dark.png": {
+      "sha256": "f680b87dfaa34aa9515b33b94238a19db8b73912489cb814d0d1e67a6c9f6f14",
+      "bytes": 7527370
+    },
+    "cloud-ink-scroll-light.png": {
+      "sha256": "31e67a352ae5d7192054e1f0c11ff5d194b98590cb9ee5625272b11447641399",
+      "bytes": 8084900
+    },
+    "cloudscape-dark.png": {
+      "sha256": "24e5ff6ffe3542e67c5d53b88eb3928fb2e810ee1d60de66a280443cfd352a51",
+      "bytes": 10307908
+    },
+    "cloudscape-halftone-day.png": {
+      "sha256": "3e063a2ffcf017561e28752e5035cacf6e20bb379b8e1856b6329c69f31f06ed",
+      "bytes": 11109781
+    },
+    "cloudscape-halftone-night.png": {
+      "sha256": "5b26023a8f1f5f0d4bcd8b97ff574587888112523c6c49158ef07dbbbf75b1e0",
+      "bytes": 10912872
+    },
+    "cloudscape-light.png": {
+      "sha256": "49fe08c670fe9292c23133ad2a18b175ea070117a25ac95241a77d5e602a7d2a",
+      "bytes": 11534888
+    },
+    "dot-ferrofluid-monochrome-dark.png": {
+      "sha256": "1114e07c03cb2d97535dc4041b5e3fdb9fa4fba292642b25b85ff3ca27f15522",
+      "bytes": 312432
+    },
+    "dot-ferrofluid-monochrome-light.png": {
+      "sha256": "11761a00503df7c453a7a14b6d0ccd2d8ea7d0d4125c876a8a78a43e0c632a67",
+      "bytes": 305370
+    },
+    "dot-ferrofluid-spectrum-dark.png": {
+      "sha256": "6f251ff06629dfe4b4eedfaa34af783aa5d734325e2bc9e54ac5b0c713bf209f",
+      "bytes": 393967
+    },
+    "dot-ferrofluid-spectrum-light.png": {
+      "sha256": "4e82140e1df7a9a3f7496c256aeda16c46746df5dbdec126379a98d29dc9becf",
+      "bytes": 389128
+    },
+    "dot-prism-monochrome-dark-live.webp": {
+      "sha256": "cb65d6528ee721a43ef76f6754ccc149b3f70801741fe9f82a7000cb1afdc3d5",
+      "bytes": 4650392
+    },
+    "dot-prism-monochrome-dark.png": {
+      "sha256": "f0ea9192b005a94f67075c4c6849560a2fce66306c43efc8034d335db75cc471",
+      "bytes": 962055
+    },
+    "dot-prism-monochrome-light-live.webp": {
+      "sha256": "4a9d8cbfd8fa8686aea12e68a5543efb1bad77f04ae3e9fe86f1598a90a3c2b7",
+      "bytes": 4198082
+    },
+    "dot-prism-monochrome-light.png": {
+      "sha256": "55d487355d484f5e72e305e3107b589bd57f546ea470e419fd9b18bc2f39a74a",
+      "bytes": 950502
+    },
+    "dot-prism-spectrum-dark-live.webp": {
+      "sha256": "93cda54990920fb9d5e4cef6edef564af21e90b8e050583ee5a05f7155beb4e0",
+      "bytes": 5188956
+    },
+    "dot-prism-spectrum-dark.png": {
+      "sha256": "d45628660651913b50fe659d63bcdddd3db8e3ad4eb939c5eaabeb3cf241d8a4",
+      "bytes": 1576378
+    },
+    "dot-prism-spectrum-light-live.webp": {
+      "sha256": "bfc4a84d07d100121f19f4a2cef87bcbf736fd8ec96b1841974a449cbfa3d7be",
+      "bytes": 4371768
+    },
+    "dot-prism-spectrum-light.png": {
+      "sha256": "7bbc3615eba423bcd174ff195531d58a512ec9d41bb9f782744bde57ed454f6f",
+      "bytes": 1595415
+    },
+    "flex-onboarding-dark.png": {
+      "sha256": "124fc00990eede9855bcba4c519fa9bc8aad92c0fccaf040a51a438f6c3e7a0c",
+      "bytes": 4838831
+    },
+    "flex-onboarding-light.png": {
+      "sha256": "ac1a00b7d29939f86bad83e56a8b3198e5cef3f870bcddd57c9e67805c9068b4",
+      "bytes": 4627283
+    },
+    "sea-glass-coastal-dark.png": {
+      "sha256": "dfd250ac63af8aa073ab9e17841161f80ce55ceb157a74a1b8dc036ee25d605a",
+      "bytes": 11426520
+    },
+    "sea-glass-coastal-light.png": {
+      "sha256": "cdbfc3b50ba2d38e719a6544f4f5b241ba4ff07ee18862b19f54a9e9d01aa03a",
+      "bytes": 11435402
+    },
+    "sea-glass-platform-dark.png": {
+      "sha256": "4972a7180334aa060d110592d529b8f17cd5bf6b5446b39c9d059bf70ea76f6e",
+      "bytes": 8131850
+    },
+    "sea-glass-platform-light.png": {
+      "sha256": "0b5757b8ca10debdc7c4b4b4d958e45d4d4c80390d54f26e5e7e9a1b766dba40",
+      "bytes": 7753264
+    },
+    "sea-glass-tidal-dark.png": {
+      "sha256": "efd03480e4c30f2d166c6b34ca35e512dbfb7458ecc8eec46556aebada0125b6",
+      "bytes": 12953954
+    },
+    "sea-glass-tidal-light.png": {
+      "sha256": "fdc342bfc76b8472cd632394a1f2aedcf17cb52b954a7a35de7cd9c71a29bec4",
+      "bytes": 13826342
+    },
+    "y2k-orbital-dark.png": {
+      "sha256": "ec5bd2bc2e85a3d697a060fc4f00a12eed90ea4b9777d92ec7dde78a6c66f6c6",
+      "bytes": 8727832
+    },
+    "y2k-orbital-light.png": {
+      "sha256": "bb8b8118c2f8421061975653979338971ee00252f3e4b51e1903c1ed875f364b",
+      "bytes": 9566096
+    },
+    "y2k-orbital-v2-dark.png": {
+      "sha256": "e69ee3a9c88c98c372fb33934eda4217dbd5580d701944bb5a8b94dee516bc55",
+      "bytes": 7882693
+    },
+    "y2k-orbital-v2-light.png": {
+      "sha256": "c00ae9519ad17fd11f24a0762b3adbc86366b48011d096d3b78732a2ae965f4d",
+      "bytes": 8097546
+    }
+  }
+}

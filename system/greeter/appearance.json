@@ -1,0 +1,21 @@
+{
+  "name": "Kanso OS",
+  "mode": "dark",
+  "background": "wallpaper",
+  "colors": {
+    "bg": "#102529",
+    "surface": "#1b3e40",
+    "elevated": "#2a5b57",
+    "fg": "#e0f5e9",
+    "fg-muted": "#aad0bf",
+    "primary": "#77dfbf",
+    "red": "#ff9480",
+    "yellow": "#edc873",
+    "green": "#7adea2",
+    "blue": "#83baf2",
+    "surface_opacity": 0.61,
+    "theme": "sea_glass",
+    "material": "sea_glass",
+    "blur_size": 6
+  }
+}

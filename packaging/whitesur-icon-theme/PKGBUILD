@@ -1,0 +1,42 @@
+# Maintainer: Kanso OS <packaging@kanso-os.org>
+# Prebuilt, pinned WhiteSur-icon-theme package for fast OS repo / ISO installs.
+# Built once in CI into a binary .pkg.tar.zst so end users never clone or build from AUR.
+# Upstream license: GPL-3.0-only (shipped verbatim at /usr/share/licenses/whitesur-icon-theme/COPYING).
+
+pkgname=whitesur-icon-theme
+_tag=2026-09-10
+_commit=73d8040da51a9ed74e47c7366e7e9ff437601a5c
+pkgver=${_tag//-/.}
+pkgrel=1
+pkgdesc='MacOS Big Sur style icon theme (prebuilt base for runtime dynamic tinting)'
+arch=('any')
+url='https://github.com/vinceliuice/WhiteSur-icon-theme'
+license=('GPL-3.0-only')
+depends=('gtk-update-icon-cache' 'hicolor-icon-theme')
+makedepends=('git')
+provides=('whitesur-icon-theme')
+conflicts=('whitesur-icon-theme-git')
+options=('!strip')
+source=("${pkgname}::git+${url}.git#commit=${_commit}")
+sha256sums=('SKIP')
+
+package() {
+  cd "${srcdir}/${pkgname}"
+
+  install -dm755 "${pkgdir}/usr/share/icons"
+  # Install only the default WhiteSur family (WhiteSur, WhiteSur-dark, WhiteSur-light)
+  # without extra color variants so the package stays compact and fast to extract.
+  ./install.sh -d "${pkgdir}/usr/share/icons" -t default
+
+  # Pre-generate icon caches during CI packaging so install-time hooks do no heavy work.
+  local theme_dir
+  for theme_dir in "${pkgdir}/usr/share/icons"/WhiteSur*; do
+    if [[ -f "${theme_dir}/index.theme" ]]; then
+      gtk-update-icon-cache --force --quiet "${theme_dir}" || true
+    fi
+  done
+
+  # GPL-3.0 compliance: always ship upstream license and attribution verbatim.
+  install -Dm644 COPYING "${pkgdir}/usr/share/licenses/${pkgname}/COPYING"
+  install -Dm644 README.md "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+}

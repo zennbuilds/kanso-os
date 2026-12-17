@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "y2k_air",
+  "name": "Y2K Air",
+  "source": {
+    "author": "Kanso OS",
+    "license": "LicenseRef-Kanso-Artwork; bundled fonts under SIL OFL 1.1",
+    "wallpaper": "Original 4K orbital day and night wallpapers."
+  },
+  "palettes": {
+    "dark": {
+      "bg": "#0a192c",
+      "surface": "#132845",
+      "elevated": "#1c385e",
+      "fg": "#ffffff",
+      "fg-muted": "#b2cee2",
+      "primary": "#62d6f5",
+      "red": "#ff7588",
+      "yellow": "#fbd38d",
+      "green": "#68d391",
+      "blue": "#63b3ed"
+    },
+    "light": {
+      "bg": "#f0f7ff",
+      "surface": "#e2effa",
+      "elevated": "#cfe4f5",
+      "fg": "#0f2742",
+      "fg-muted": "#385d82",
+      "primary": "#0077b6",
+      "red": "#d9384f",
+      "yellow": "#b7791f",
+      "green": "#276749",
+      "blue": "#2b6cb0"
+    }
+  },
+  "typography": {
+    "body": "Adwaita Sans",
+    "display": "Adwaita Sans",
+    "bar": "Adwaita Sans Semi-Bold 10"
+  }
+}

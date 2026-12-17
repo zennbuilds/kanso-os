@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT="$HOME/.local/share/kanso/source/scripts/cua_access.py"
+[[ -f "$SCRIPT" ]] || SCRIPT="/usr/lib/kanso/scripts/cua_access.py"
+exec python "$SCRIPT" "$@"

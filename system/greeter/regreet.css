@@ -1,0 +1,183 @@
+/*
+ * ReGreet 0.5.0, GTK 4.22. The greeting label and widget selectors follow the
+ * tagged upstream template tree; this stylesheet avoids selectors for private
+ * Relm4 names because they are not GTK CSS IDs.
+ */
+
+window {
+  --accent-bg-color: #77dfbf;
+  --accent-fg-color: #102529;
+  --accent-color: #77dfbf;
+  color: #e0f5e9;
+  background-color: #102529;
+  font-family: Iosevka, "Noto Sans", sans-serif;
+  font-size: 14px;
+}
+
+overlay,
+picture {
+  background-color: #102529;
+}
+
+frame.background {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+frame.background > grid {
+  padding: 0;
+  border: none;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+frame.background > grid > label:first-child {
+  min-height: 24px;
+  margin-bottom: 8px;
+  padding: 80px 0 0;
+  color: #77dfbf;
+  background-image: url("file:///usr/share/backgrounds/kanso-mark.png");
+  background-repeat: no-repeat;
+  background-position: center top;
+  background-size: 64px 64px;
+  font-family: Iosevka, "Noto Sans", sans-serif;
+  font-size: 19px;
+  font-weight: 300;
+  letter-spacing: 6px;
+}
+
+frame.background label {
+  color: #aad0bf;
+  font-size: 13px;
+}
+
+entry,
+passwordentry,
+combobox button,
+togglebutton {
+  min-height: 42px;
+  padding: 5px 10px;
+  border: 1px solid #2a5b57;
+  border-radius: 10px;
+  color: #e0f5e9;
+  background-color: #1b3e40;
+  background-image: none;
+  box-shadow: none;
+  caret-color: #77dfbf;
+}
+
+combobox {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+entry:focus,
+passwordentry:focus,
+combobox:focus,
+combobox button:focus,
+togglebutton:focus {
+  border-color: #77dfbf;
+  outline: 2px solid #3e796d;
+  outline-offset: 1px;
+}
+
+entry selection,
+passwordentry selection {
+  color: #102529;
+  background-color: #77dfbf;
+}
+
+button {
+  min-height: 36px;
+  padding: 5px 12px;
+  border: 1px solid #2a5b57;
+  border-radius: 8px;
+  color: #e0f5e9;
+  background-color: #1b3e40;
+  background-image: none;
+  box-shadow: none;
+}
+
+button:hover,
+togglebutton:hover,
+combobox button:hover {
+  border-color: #448274;
+  color: #e0f5e9;
+  background-color: #1c3b3b;
+  background-image: none;
+}
+
+button:focus,
+togglebutton:focus,
+combobox button:focus {
+  border-color: #77dfbf;
+  outline: 2px solid #3e796d;
+  outline-offset: 1px;
+}
+
+button.suggested-action {
+  border-color: #448274;
+  color: #e0f5e9;
+  background-color: #1c3b3b;
+  background-image: none;
+}
+
+button.suggested-action:hover {
+  border-color: #77dfbf;
+  background-color: #234644;
+  background-image: none;
+}
+
+button.destructive-action {
+  min-height: 32px;
+  border-color: transparent;
+  color: #aad0bf;
+  background-color: transparent;
+  background-image: none;
+}
+
+button.destructive-action:hover {
+  border-color: #70514c;
+  color: #ff9480;
+  background-color: #232e30;
+  background-image: none;
+}
+
+infobar {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  color: #ff9480;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+infobar label {
+  color: #ff9480;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+popover contents,
+popover.background contents,
+menu,
+listview,
+row {
+  color: #e0f5e9;
+  background-color: #1b3e40;
+}
+
+separator {
+  background-color: #2a5b57;
+}
+
+entry > text, passwordentry entry > text { outline: none; box-shadow: none; }

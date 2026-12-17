@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <title>Dot Spectrum launcher emblem</title>
+  <circle cx="16" cy="16" r="14.5" fill="#161820" stroke="#b89eff" stroke-opacity="0.45" stroke-width="1.2"/>
+  <circle cx="9.5" cy="9.5" r="2.1" fill="#b89eff"/>
+  <circle cx="16" cy="9.5" r="2.1" fill="#8ec8ff"/>
+  <circle cx="22.5" cy="9.5" r="2.3" fill="#ff9494"/>
+  <circle cx="9.5" cy="16" r="2.1" fill="#8ce5ba"/>
+  <circle cx="16" cy="16" r="2.1" fill="#f5f6fa"/>
+  <circle cx="22.5" cy="16" r="2.1" fill="#f5d98a"/>
+  <circle cx="9.5" cy="22.5" r="2.1" fill="#8ec8ff"/>
+  <circle cx="16" cy="22.5" r="2.1" fill="#b89eff"/>
+</svg>

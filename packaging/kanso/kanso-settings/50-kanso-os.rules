@@ -1,0 +1,11 @@
+// Kanso OS Polkit authorization policy for active local wheel administrators.
+// Uses explicit authentication (AUTH_ADMIN_KEEP) for active local sessions and
+// prompts every time (AUTH_ADMIN) for remote/SSH or inactive sessions.
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.kanso_os.") === 0 && subject.isInGroup("wheel")) {
+        if (subject.local && subject.active) {
+            return polkit.Result.AUTH_ADMIN_KEEP;
+        }
+        return polkit.Result.AUTH_ADMIN;
+    }
+});

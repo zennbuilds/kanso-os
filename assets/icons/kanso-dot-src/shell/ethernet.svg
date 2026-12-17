@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+
+  <rect x="3.5" y="4" width="17" height="13" rx="2.5" fill="none" stroke="{{LAYER_3}}" stroke-width="1.8"/>
+  <rect x="7" y="7.5" width="10" height="5.5" rx="1" fill="{{LAYER_2}}"/>
+  <circle cx="9.5" cy="10.2" r="1" fill="{{LAYER_3}}"/>
+  <circle cx="12" cy="10.2" r="1" fill="{{LAYER_3}}"/>
+  <circle cx="14.5" cy="10.2" r="1" fill="{{LAYER_3}}"/>
+  <path d="M12 17 V20.5 M8 20.5 H16" fill="none" stroke="{{LAYER_3}}" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

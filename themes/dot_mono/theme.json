@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "dot_mono",
+  "name": "Dot Monochrome",
+  "source": {
+    "author": "Kanso OS",
+    "license": "LicenseRef-Kanso-Artwork; bundled fonts under SIL OFL 1.1",
+    "wallpaper": "Original 4K monochrome ASCII chiaroscuro wallpapers."
+  },
+  "palettes": {
+    "dark": {
+      "bg": "#0a0a0c",
+      "surface": "#16171b",
+      "elevated": "#23252b",
+      "fg": "#f4f4f6",
+      "fg-muted": "#a4a6ae",
+      "primary": "#e02424",
+      "red": "#e02424",
+      "yellow": "#e6c86e",
+      "green": "#72d49a",
+      "blue": "#96b4e8"
+    },
+    "light": {
+      "bg": "#eceef2",
+      "surface": "#ffffff",
+      "elevated": "#dfe2e8",
+      "fg": "#111216",
+      "fg-muted": "#4c4f59",
+      "primary": "#c9181f",
+      "red": "#c9181f",
+      "yellow": "#8c6400",
+      "green": "#1e6e43",
+      "blue": "#2b5599"
+    }
+  },
+  "typography": {
+    "body": "Inter",
+    "display": "Doto",
+    "bar": "Doto Black 15"
+  }
+}

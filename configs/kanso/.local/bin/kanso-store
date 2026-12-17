@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+resolve_script() {
+  local script_name="$1"
+  if [[ -n "${KANSO_SOURCE_ROOT:-}" && -f "${KANSO_SOURCE_ROOT}/scripts/${script_name}" ]]; then
+    printf '%s\n' "${KANSO_SOURCE_ROOT}/scripts/${script_name}"
+    return 0
+  fi
+  if [[ -f "/usr/lib/kanso/scripts/${script_name}" ]]; then
+    printf '%s\n' "/usr/lib/kanso/scripts/${script_name}"
+    return 0
+  fi
+  if [[ -n "${HOME:-}" && -f "${HOME}/.local/share/kanso/source/scripts/${script_name}" ]]; then
+    printf '%s\n' "${HOME}/.local/share/kanso/source/scripts/${script_name}"
+    return 0
+  fi
+  local self_dir repo_root
+  self_dir="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
+  for rel in ../../../.. ../../..; do
+    repo_root="$(cd -- "${self_dir}/${rel}" 2>/dev/null && pwd || true)"
+    if [[ -n "${repo_root}" && -f "${repo_root}/scripts/${script_name}" ]]; then
+      printf '%s\n' "${repo_root}/scripts/${script_name}"
+      return 0
+    fi
+  done
+  printf 'kanso-store: unable to locate %s\n' "${script_name}" >&2
+  return 1
+}
+
+exec python3 "$(resolve_script kanso_store.py)" "$@"
