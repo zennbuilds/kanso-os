@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Kanso Store
+Comment=Curated apps, agent harnesses, local AI models, and system updates for Kanso OS
+Icon=kanso
+Exec=kanso-store
+Terminal=false
+Categories=System;PackageManager;
+Keywords=store;apps;packages;ai;models;whisper;kokoro;ollama;agents;updates;kanso;
+StartupNotify=true
+StartupWMClass=org.kanso_os.Store

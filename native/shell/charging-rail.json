@@ -1,0 +1,12 @@
+{
+  "height": 16,
+  "inset": 4,
+  "track": 8,
+  "track_alpha": 0.34,
+  "band_alpha": 0.8,
+  "divider": 1.5,
+  "divider_extent": 5.5,
+  "period_us": 2800000,
+  "fill_fraction": 0.84,
+  "shine_stops": [[0.0, 0.20], [0.45, 0.32], [0.83, 0.56], [0.93, 0.27], [1.0, 0.0]]
+}

@@ -1,0 +1,28 @@
+# Machine-local user state and personal overrides
+settings/preferences.json
+.local-state/
+sunsetr
+zsh/.zshenv
+keyboards/silakka54/
+
+# Local notes, media drafts, and build outputs
+TODO.txt
+launch-video/
+dist/
+*.iso
+*.iso.sha256
+*.sfs
+*.sfs.sha256
+*.pkg.tar.zst
+*.pkg.tar.zst.sig
+docs/plans/
+docs/validation/
+
+# Python, Rust, and editor caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+vendor/hyprshell-windows-lib/.cargo-ok
+native/shell/target/
+.DS_Store

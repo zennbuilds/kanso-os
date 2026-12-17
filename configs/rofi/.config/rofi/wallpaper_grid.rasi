@@ -1,0 +1,113 @@
+configuration {
+    show-icons: true;
+    // Left/Right are reserved for moving between wallpaper columns.
+    // Keep text-cursor movement on the explicit Ctrl+B/Ctrl+F bindings.
+    kb-row-left: "Left";
+    kb-row-right: "Right";
+    kb-move-char-back: "Control+b";
+    kb-move-char-forward: "Control+f";
+    kb-row-up: "Up";
+    kb-row-down: "Down";
+    ml-row-left: "ScrollLeft";
+    ml-row-right: "ScrollRight";
+    ml-row-up: "ScrollUp";
+    ml-row-down: "ScrollDown";
+}
+
+@import "~/.local/state/kanso/rofi-theme.rasi"
+
+* {
+    font: "JetBrainsMono NF Thin 12";
+    background-color: transparent;
+    text-color: @fg-main;
+}
+
+window {
+    width: 920px;
+    border-radius: 16px;
+    padding: 16px;
+    border: 2px solid;
+    border-color: @dark-purple;
+    background-color: @bg-main;
+}
+
+mainbox {
+    children: [ "inputbar", "listview" ];
+    spacing: 12px;
+    background-color: transparent;
+}
+
+inputbar {
+    padding: 10px 14px;
+    border-radius: 10px;
+    background-color: @bg-input;
+    children: [ "prompt", "entry" ];
+}
+
+prompt {
+    margin: 0 8px 0 0;
+    text-color: @dark-purple;
+    font: "JetBrainsMono NF Thin 13";
+}
+
+entry {
+    text-color: @fg-main;
+    font: "JetBrainsMono NF Thin 13";
+    placeholder: "Search Wallpaper...";
+    placeholder-color: @fg-alt;
+}
+
+listview {
+    // Four fixed columns keep wallpaper rows visually stable. Rofi's native
+    // row-left/right actions still advance through the linear item list.
+    columns: 4;
+    lines: 3;
+    fixed-height: true;
+    fixed-columns: true;
+    dynamic: true;
+    cycle: false;
+    scrollbar: true;
+    layout: vertical;
+    flow: horizontal;
+    spacing: 8px;
+    border: 0px;
+    background-color: transparent;
+}
+
+scrollbar {
+    width: 6px;
+    border: 0;
+    handle-width: 6px;
+    handle-color: @dark-purple;
+    border-radius: 4px;
+    background-color: @accent-glow;
+}
+
+element {
+    orientation: vertical;
+    padding: 5px;
+    border-radius: 12px;
+    border: 1px solid;
+    border-color: @accent-glow;
+    background-color: transparent;
+}
+
+element selected {
+    background-color: @accent-glow;
+    border-color: @dark-purple;
+}
+
+element-icon {
+    size: 168px;
+    horizontal-align: 0.5;
+    vertical-align: 0.5;
+    border-radius: 8px;
+}
+
+element-text {
+    horizontal-align: 0.5;
+    vertical-align: 0.5;
+    margin: 6px 0px 0px 0px;
+    text-color: @fg-main;
+    font: "JetBrainsMono NF Thin 11";
+}

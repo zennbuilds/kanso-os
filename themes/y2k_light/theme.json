@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "y2k_light",
+  "name": "Y2K Light",
+  "source": {
+    "author": "Original desktop theme, created with Codex",
+    "license": "Original generated artwork; distribution licensing remains undecided with the project",
+    "wallpaper": "Built-in image_gen, 2026-10-23. Night original; day is a lighting edit of the same scene. No living beings. Prompts in wallpaper-prompt.txt."
+  },
+  "palettes": {
+    "dark": {
+      "bg": "#0a192c",
+      "surface": "#132845",
+      "elevated": "#1c385e",
+      "fg": "#f4faff",
+      "fg-muted": "#b2cee2",
+      "primary": "#62d6f5",
+      "red": "#ff7588",
+      "yellow": "#fbd38d",
+      "green": "#68d391",
+      "blue": "#63b3ed"
+    },
+    "light": {
+      "bg": "#f0f7ff",
+      "surface": "#e2effa",
+      "elevated": "#cfe4f5",
+      "fg": "#0f2742",
+      "fg-muted": "#385d82",
+      "primary": "#0077b6",
+      "red": "#d9384f",
+      "yellow": "#b7791f",
+      "green": "#276749",
+      "blue": "#2b6cb0"
+    }
+  },
+  "typography": {
+    "body": "Adwaita Sans",
+    "display": "Adwaita Sans",
+    "bar": "Adwaita Sans Semi-Bold 10"
+  }
+}

@@ -1,0 +1,79 @@
+configuration {
+    show-icons: true;
+    markup-rows: false;
+}
+
+@import "~/.local/state/kanso/rofi-theme.rasi"
+
+* {
+    font: "JetBrainsMono NF Thin 11";
+    background-color: transparent;
+    text-color: @fg-main;
+}
+
+window {
+    width: 820px;
+    border: 2px solid;
+    border-color: @dark-purple;
+    border-radius: 18px;
+    padding: 16px;
+    background-color: @bg-main;
+}
+
+mainbox {
+    children: [ "inputbar", "listview" ];
+    spacing: 14px;
+}
+
+inputbar {
+    children: [ "prompt" ];
+    padding: 9px 12px;
+    border-radius: 11px;
+    background-color: @bg-input;
+}
+
+prompt {
+    text-color: @dark-purple;
+    font: "JetBrainsMono NF Thin 13";
+}
+
+listview {
+    columns: 7;
+    lines: 2;
+    fixed-height: true;
+    fixed-columns: true;
+    cycle: true;
+    scrollbar: false;
+    spacing: 7px;
+    flow: horizontal;
+}
+
+element {
+    orientation: vertical;
+    children: [ "element-icon", "element-text" ];
+    padding: 7px 5px;
+    border: 2px solid;
+    border-color: transparent;
+    border-radius: 12px;
+    background-color: transparent;
+}
+
+element selected {
+    background-color: @accent-glow;
+    border-color: @fg-main;
+}
+
+element-icon {
+    size: 38px;
+    horizontal-align: 0.5;
+}
+
+element-text {
+    margin: 3px 0px 0px 0px;
+    horizontal-align: 0.5;
+    text-color: @fg-alt;
+}
+
+element selected element-text {
+    text-color: @fg-main;
+}

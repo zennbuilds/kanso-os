@@ -1,0 +1,65 @@
+# Maintainer: Kanso OS <packaging@kanso-os.org>
+# Native Hyprland glass material compositor plugin and GTK4 client library.
+
+pkgname=kanso-material
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Native Hyprland glass material plugin and GTK4 client for Kanso OS'
+arch=('x86_64')
+url='https://kanso-os.org'
+license=('MIT')
+depends=(
+  'gtk4'
+  'gtk4-layer-shell'
+  'hyprland'
+  'hyprutils'
+  'libglvnd'
+  'pixman'
+  'wayland'
+)
+makedepends=(
+  'gcc'
+  'make'
+  'pkgconf'
+  'python'
+  'wayland-protocols'
+)
+
+_kanso_src() {
+  if [[ -n "${KANSO_SRC_ROOT:-}" && -d "${KANSO_SRC_ROOT}" ]]; then
+    printf '%s\n' "${KANSO_SRC_ROOT}"
+  elif [[ -d "${srcdir}/kanso-src" ]]; then
+    printf '%s\n' "${srcdir}/kanso-src"
+  else
+    printf '%s\n' "${startdir}/../../.."
+  fi
+}
+
+build() {
+  local src
+  src="$(_kanso_src)"
+  local build_dir="${srcdir}/material-build"
+  mkdir -p "${build_dir}"
+
+  # Build only production shared libraries (exclude demo and C/C++ unit test binaries).
+  make -C "${src}/native/material" BUILD="${build_dir}" \
+    "${build_dir}/native-material.so" \
+    "${build_dir}/libnative-material-client.so"
+}
+
+package() {
+  local src
+  src="$(_kanso_src)"
+  local build_dir="${srcdir}/material-build"
+
+  install -Dm755 "${build_dir}/native-material.so" \
+    "${pkgdir}/usr/lib/kanso/material/native-material.so"
+  install -Dm755 "${build_dir}/libnative-material-client.so" \
+    "${pkgdir}/usr/lib/kanso/material/libnative-material-client.so"
+  install -Dm644 "${src}/native/material/control.py" \
+    "${pkgdir}/usr/lib/kanso/material/control.py"
+  install -Dm644 "${src}/native/material/protocol/native-material-v1.xml" \
+    "${pkgdir}/usr/share/kanso/material/native-material-v1.xml"
+  install -Dm644 "${src}/native/material/UPSTREAM.json" \
+    "${pkgdir}/usr/share/kanso/material/UPSTREAM.json"
+}

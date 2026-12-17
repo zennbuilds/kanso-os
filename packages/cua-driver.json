@@ -1,0 +1,15 @@
+{
+  "version": "0.33.3",
+  "source": "https://github.com/trycua/cua",
+  "revision": "a46cd19cff980c9269425bb8aefa90588d5924d3",
+  "license": "MIT",
+  "archive": {
+    "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.33.3/cua-driver-rs-0.33.3-linux-x86_64-binary.tar.gz",
+    "sha256": "a30c43479da3fc0fb06ceac155b0625cda4692c1a1e4091f2a6310cb71330731"
+  },
+  "notice": {
+    "url": "https://raw.githubusercontent.com/trycua/cua/a46cd19cff980c9269425bb8aefa90588d5924d3/LICENSE.md",
+    "sha256": "c0779290c1d4783169aa3dbfb55feb505e563ef8a004bbf55298ceffcfbda8d9"
+  },
+  "dependencies": ["glibc", "libgcc", "libx11", "libxi", "libxkbcommon", "wayland", "at-spi2-core"]
+}

@@ -1,0 +1,6 @@
+target-version = "py311"
+include = ["scripts/**/*.py", "tests/**/*.py", "greeter/**/*.py", "transitions/**/*.py"]
+
+[lint]
+# Enforce correctness across existing code without a formatting migration.
+select = ["F821", "F822", "F823"]

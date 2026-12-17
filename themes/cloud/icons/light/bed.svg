@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="chrome" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="9.600000000000001" y2="24.0">
+      <stop offset="0" stop-color="#0d1f47" />
+      <stop offset="1" stop-color="#2252d6" />
+    </linearGradient>
+  </defs>
+  <g fill="url(#chrome)">
+    <path fill-rule="evenodd" d="M6 7a6 6 0 0 0-6 6v5a4 4 0 0 0 4 4h10a4 4 0 0 0 4-4v-5a6 6 0 0 0-6-6H6Zm0 2a4 4 0 0 0-4 4v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5a4 4 0 0 0-4-4H6Z" />
+    <circle cx="9" cy="12" r="2.4" />
+    <path d="M2 16c3-2 11-2 14 0v2c-3-2-11-2-14 0Z" />
+    <path d="M18 3h4v1l-2.5 3H22v1h-4V7l2.5-3H18ZM15 7h3v1l-1.8 2H18v1h-3v-1l1.8-2H15Z" />
+  </g>
+</svg>

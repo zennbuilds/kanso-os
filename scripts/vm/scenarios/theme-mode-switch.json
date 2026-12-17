@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "name": "Live light to dark theme transition",
+  "duration": 14,
+  "expect_change": true,
+  "steps": [
+    {
+      "at": 0.4,
+      "label": "Switch to Sea glass dark",
+      "command": "bash ~/.local/share/kanso/source/scripts/switch_theme.sh --mode dark sea_glass </dev/null >/dev/null 2>&1 &"
+    },
+    {
+      "at": 7.5,
+      "label": "Switch back to Sea glass light",
+      "command": "bash ~/.local/share/kanso/source/scripts/switch_theme.sh --mode light sea_glass </dev/null >/dev/null 2>&1 &"
+    }
+  ],
+  "cleanup": [
+    "bash ~/.local/share/kanso/source/scripts/switch_theme.sh --mode light sea_glass; true"
+  ]
+}

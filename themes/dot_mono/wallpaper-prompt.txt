@@ -1,0 +1,53 @@
+Dot Monochrome — 4K ASCII wallpaper provenance
+
+Stage 1 — Shared photographic master
+Generated 2026-11-24 using Codex's imagegen skill and OpenAI's built-in
+image_gen tool. The tool did not expose its model version or seed. One
+text-only generation, with no reference images or edits. Original RGB PNG,
+1672 × 941 pixels. The four wallpapers are native 4K glyph renders from
+the same triangular optical-glass sculpture.
+Master SHA-256: b7930291551bfef9ac6b64b13f42c7bf7999d0258907629512e6e5d2d4fc4df3
+The unedited master and scratch renderer are retained outside Git in the
+theme-dot-wallpapers-revision-2026-11-24 development run. Visual review found
+no living beings, faces, text, logos, branded hardware, UI or watermarks.
+Release licensing remains undecided.
+
+Exact prompt
+Original fine-art studio photograph for the Dot desktop wallpaper family, 16:9 landscape. Create one abstract optical-glass sculpture with the silhouette of a broad angular folded ribbon bent into a triangular loop. The broad triangular opening is clearly visible. An architectural object with three large bevelled planes, roughly faceted like cast glass, with six to eight wide parallel flutes carved into the front edge of one plane. View from a slightly elevated three-quarter angle so that it appears solid and dimensional. The object floats alone, slightly right of center. The overall shape should read immediately in a small thumbnail. The object is wide and substantial rather than a thin outline, with no other props or objects. It fills about 68% of the width and 68% of the height, with quiet, unbroken negative space at all four edges.
+
+High-contrast neutral black and white. Pitch matte black background with no floor line, pedestal, glow, particles or reflections in the background. Use a broad bright studio softbox from upper left and a substantial soft fill from the right. The large sculptural planes read as luminous silver or pale grey rather than black transparent glass. Keep about two thirds of the surface clearly lit in broad contiguous highlights and midtones, with coherent dark creases and a crisp black triangular opening. Give the long flutes enough width to make a recognizable architectural rhythm. Refraction is restrained. Strong tonal separation between object and background is essential because the image will be sampled through small text cells. Show the finished photograph only, without ASCII characters, typography, people, faces, animals, plants, logos, borders, watermark, or an interface.
+
+Stage 2 — Deterministic typography
+Python with Pillow 13.0.0, FreeType 2.15.0 and NumPy 2.5.5. Canvas 3840 × 2160,
+24-bit RGB PNG. Grid 240 columns × 80 rows, cells 16 × 27 px. fc-match resolved
+JetBrainsMono Nerd Font Bold to /usr/share/fonts/TTF/JetBrainsMonoNerdFont-Bold.ttf
+from ttf-jetbrains-mono-nerd 3.5.1-2. Font SHA-256:
+e490660ad75e0b152c93b1604c2ea1a4ea675f1b8a3fe0d005b1998568f99f1f
+Render grayscale coverage at 24 px, centered at x=8 with baseline y=21
+(Pillow ms anchor). Composite each antialiased mask directly onto its cell.
+
+Convert the master to Pillow L (perceptual sRGB luma). UnsharpMask at native
+size with radius 1.5, percent 45, threshold 3. Center-fit with bilinear
+resampling to 3264 × 1836 and paste at (336, 162) on black. BOX-resample to
+240 × 80 so each grid value averages the corresponding 16 × 27 px area.
+Define S(t) = u²(3 − 2u) where u = clamp(t, 0, 1). For normalized cell-center
+coordinates x (left to right) and y (top to bottom), multiply each averaged
+luma A by the edge taper:
+E = S(min(x, 1 − x)/0.14) × S(min(y, 1 − y)/0.14)
+L = clamp((A/255 × E − 0.07)/0.93, 0, 1)
+T = L^0.76
+No CLAHE, edge-direction overrides or dither. Cell index is ceil(12 × T),
+with zero rendered as untouched background. Bold coverage and higher-contrast
+ink in the midtones make the continuous faces visible at smaller resolutions.
+
+Density ramp (leading space is intentional): " .-,:=+*x%#&@"
+Measured sums of 8-bit glyph mask coverage, in ramp order:
+0, 4472, 5305, 6444, 7190, 14446, 15026, 17701, 21606, 28608, 29921, 31884, 38656.
+
+Ink (sRGB channel interpolation by T, rounded to the nearest integer)
+wp.png, background #0a0a0c
+  0.00 #343742    0.24 #858c9b    0.50 #b5becd
+  0.78 #d8dce4    0.97 #edf0f4    1.00 #f4f4f6
+wp-light.png, background #eceef2
+  0.00 #a9aeb9    0.25 #686e7c    0.55 #3a3f4c
+  0.82 #242730    1.00 #111216

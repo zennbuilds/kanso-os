@@ -1,0 +1,10 @@
+BasedOnStyle: Google
+IndentWidth: 3
+TabWidth: 3
+UseTab: Never
+BreakBeforeBraces: Allman
+ColumnLimit: 120
+AllowShortFunctionsOnASingleLine: false
+PointerAlignment: Left
+DerivePointerAlignment: false
+

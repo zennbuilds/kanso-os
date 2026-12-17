@@ -1,0 +1,60 @@
+# Kanso OS Live & Offline Installer ISO package list (x86_64).
+# Strictly limited to live boot, kmscon TUI, storage/encryption, Limine,
+# hardware detection, and Try-Live soft-reboot tooling.
+# Zero developer build bloat (no base-devel, rustup, stow, uv, gcc, or make).
+
+# Core live boot & kernel
+arch-install-scripts
+base
+dbus-broker
+dbus-broker-units
+linux
+linux-firmware
+mkinitcpio
+mkinitcpio-archiso
+systemd-sysvcompat
+syslinux
+
+# kmscon TUI console & typography
+fontconfig
+kbd
+kmscon
+terminus-font
+ttf-jetbrains-mono-nerd
+
+# Installer runtime & storage / Btrfs / LUKS2 / SquashFS
+btrfs-progs
+cryptsetup
+dosfstools
+e2fsprogs
+gptfdisk
+nvme-cli
+parted
+pv
+python
+rsync
+squashfs-tools
+util-linux
+
+# Bootloader & UEFI management (UEFI: Limine EFI + efibootmgr;
+# legacy BIOS: Limine BIOS stage file via `limine bios-install`, plus the
+# Syslinux live-media boot path above for bios.syslinux ISO boots)
+efibootmgr
+limine
+
+# Offline mirror & package utilities
+ca-certificates
+curl
+pacman-contrib
+
+# Networking & hardware detection
+dhclient
+dmidecode
+iwd
+networkmanager
+pciutils
+polkit
+sudo
+usbutils
+wireless-regdb
+wpa_supplicant

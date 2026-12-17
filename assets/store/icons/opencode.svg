@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="oc-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E2028"/>
+      <stop offset="100%" stop-color="#0E1015"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="11" fill="url(#oc-bg)"/>
+  <!-- OpenCode iconic geometric nested square emblem -->
+  <path d="M12 11 H36 V37 H12 Z M18 17 V31 H30 V17 Z" fill="#F1F3F5" fill-rule="evenodd"/>
+  <rect x="20.5" y="20.5" width="7" height="7" fill="#5A6374"/>
+</svg>

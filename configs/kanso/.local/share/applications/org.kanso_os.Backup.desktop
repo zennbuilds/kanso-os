@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Backup
+Comment=Back up and recover your files and system
+Icon=org.kanso_os.Backup
+Exec=kanso-settings --page backup
+Terminal=false
+Categories=Utility;Archiving;
+Keywords=cloud;google drive;onedrive;dropbox;restore;files;sync;
+StartupNotify=true
+StartupWMClass=org.kanso_os.Backup

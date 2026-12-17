@@ -1,0 +1,169 @@
+/*****----- Configuration -----*****/
+configuration {
+    /* Fixed logical DPI avoids the Wayland first-draw scale correction on this
+       repository's scale-1 monitor setup. */
+    dpi:                        96;
+    drun-use-desktop-cache: true;
+    drun-reload-desktop-cache: false;
+    modi:                       "drun,filebrowser";
+    show-icons:                 true;
+    icon-theme:                 "WhiteSur-dark";
+    display-drun:               "";
+    display-run:                "";
+    display-filebrowser:        "";
+    display-window:             "";
+    drun-display-format:        "{name}";
+    window-format:              "{w} · {c} · {t}";
+
+    /* Start visually neutral. Pointer hover or keyboard navigation then
+       establishes selection; a single primary click accepts the hovered row. */
+    hover-select:               true;
+    me-select-entry:            "";
+    me-accept-entry:            "MousePrimary";
+    
+    /* Navigation für Alt+Tab */
+    kb-row-down:                "Down,Control+n,Alt+Tab";
+    kb-row-up:                  "Up,Control+p,Alt+Shift+Tab,Alt+ISO_Left_Tab";
+}
+
+/*****----- Global Properties -----*****/
+@import "~/.local/state/kanso/rofi-theme.rasi"
+
+* {
+    font:                        "JetBrainsMono NF Thin 15";
+}
+
+/*****----- Main Window -----*****/
+window {
+    transparency:                "real";
+    location:                    center;
+    anchor:                      center;
+    width:                       600px;
+    enabled:                     true;
+    border:                      2px solid;
+    border-radius:               20px;
+    border-color:                @dark-purple;
+    background-color:            @bg-main;
+}
+
+/*****----- Main Box -----*****/
+mainbox {
+    enabled:                     true;
+    spacing:                     16px;
+    padding:                     24px;
+    background-color:            transparent;
+    /* mode-switcher am Ende fügt die Tabs für Files/Run/Apps wieder hinzu */
+    children:                    [ "inputbar", "listview", "mode-switcher" ];
+}
+
+/*****----- Inputbar -----*****/
+inputbar {
+    enabled:                     true;
+    spacing:                     8px;
+    padding:                     12px;
+    border:                      0px;
+    border-radius:               15px;
+    background-color:            @bg-input;
+    text-color:                  @fg-main;
+    children:                    [ "prompt", "entry" ];
+}
+
+prompt {
+    enabled:                     true;
+    background-color:            transparent;
+    text-color:                  @dark-purple;
+    padding:                     0px 10px 0px 5px;
+    font:                        "JetBrainsMono NF Thin 14";
+    vertical-align:              0.5;
+}
+
+entry {
+    enabled:                     true;
+    background-color:            transparent;
+    text-color:                  inherit;
+    placeholder:                 "Search...";
+    placeholder-color:           @fg-alt;
+    vertical-align:              0.5;
+}
+
+/*****----- Listview -----*****/
+listview {
+    enabled:                     true;
+    columns:                     1;
+    lines:                       7;
+    cycle:                       true;
+    scrollbar:                   false;
+    border:                      0px;
+    spacing:                     0px;
+    background-color:            transparent;
+}
+
+/*****----- Elements -----*****/
+element {
+    enabled:                     true;
+    spacing:                     8px;
+    padding:                     8px;
+    border:                      0px;
+    border-radius:               12px;
+    background-color:            transparent;
+    text-color:                  @fg-main;
+    cursor:                      pointer;
+}
+
+/* Zustand: Nicht markiert (Normal) */
+element normal.normal,
+element alternate.normal {
+    background-color:            transparent;
+    text-color:                  @fg-main;
+}
+
+/* Zustand: Hover (Maus drüber oder Fokus verloren) -> Light Purple */
+element normal.active,
+element alternate.active {
+    background-color:            @accent-glow;
+    text-color:                  @light-purple;
+}
+
+/* Zustand: Ausgewählt (Drauf mit Tastatur/Maus) -> Dark Purple */
+/* Ersetzt den alten selected-Block komplett */
+element selected.normal,
+element selected.urgent,
+element selected.active {
+    background-color:            @accent-glow;
+    text-color:                  @dark-purple;
+    border:                      0px 0px 0px 6px solid;
+    border-radius:               15px;
+    border-color:                @dark-purple;
+}
+
+element-icon {
+    background-color:            transparent;
+    size:                        30px;
+}
+
+element-text {
+    background-color:            transparent;
+    text-color:                  inherit;
+    vertical-align:              0.5;
+}
+
+/*****----- Mode Switcher (Icons für Files, Run, etc.) -----*****/
+mode-switcher {
+    enabled:                     true;
+    spacing:                     10px;
+    background-color:            transparent;
+    text-color:                  @fg-main;
+}
+
+button {
+    padding:                     10px;
+    border-radius:               10px;
+    background-color:            @bg-input;
+    text-color:                  @fg-alt;
+    cursor:                      pointer;
+}
+
+button selected {
+    background-color:            @dark-purple;
+    text-color:                  #1e1e2e;
+}

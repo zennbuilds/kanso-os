@@ -1,0 +1,178 @@
+Cloud wallpapers
+================
+
+For current delivery hashes see ../../assets/wallpapers/quality.csv.
+The export methods and delivery hashes below describe earlier versions.
+
+The Cloud desktop uses the clean 4K copies recorded below. In this theme,
+wp-light.png contains the wp-light-clean.png bytes and wp.png contains the
+wp-clean.png bytes. The bold halftone is retained in the wallpaper source
+worktree, where the delivery table's original filenames apply.
+
+Created 2026-11-24 using the OpenAI built-in ImageGen tool through Codex.
+The model version and generation seeds were not reported. The daylight master
+was generated from text alone. The moonlit image edit used that generated
+master as its sole image input. The selected original PNGs are retained
+outside Git.
+
+The halftone revision uses a supplied screenshot as a visual reference for
+dot size, contrast and diagonal hatching. Reference SHA-256
+bcc1cdef6bd8804551b53caef38eb31918f4c405657ff3f48c0716f716c7b253.
+The screen was built from scratch and rendered over the existing artwork.
+No reference pixels were incorporated or submitted to an image model.
+
+Masters (1672 × 941, 8-bit RGB PNG)
+----------------------------------
+
+day_raw.png          5ceda0cc9da19bbfa6386962e5ffc72257555d6e41b5751b5dd26a82fd522b16
+night_raw.png        631232876204d623cb6ca7d6bcb12d123b9424762a60596777e278debe4ff08d
+
+Delivery (3840 × 2160, 8-bit RGB PNG, 16:9)
+------------------------------------------
+
+wp-light-clean.png   994d261a1c78591af1b2ee9058273953a3cc3c56c729b2b146c5671c5686f72b
+wp-clean.png         459ca0f1df71c0fa74ce6748e4fcbcb4915fd8ed4b1471a69ee3728914cd7b88
+wp-light.png         50b0fe8493af89a137278a05122edde71fcfeaef2ef71f7a417624f449c85c63
+wp.png               dae0f32794580d0adeb0a486d58f3905d98e1cafbd4bc70de1890d52811d1701
+
+All digests are SHA-256. The wp-light files derive from day_raw.png.
+The wp files derive from night_raw.png, the lighting edit of day_raw.png.
+The clean copies use the original RGB paint, with only the aspect correction
+and resize below. The default wallpaper filenames contain the halftone pair.
+
+Clean 4K copies
+----------------
+
+Pillow 13.0.0 / NumPy 2.5.5. Center-crop each master to the fractional source
+rectangle (0, 0.25, 1672, 940.75) and resize once to 3840 × 2160 with Lanczos.
+Save to lossless PNG. No tone adjustment, sharpening, texture or AI upscaling.
+
+Halftone screen
+----------------
+
+Use the clean copies as inputs and share the same screen geometry between day
+and night. The following operations work in encoded RGB. Smoothstep(a,b,t)
+is 3k^2 - 2k^3 for k = clamp((t-a)/(b-a),0,1). Mix is linear interpolation.
+
+  tone = dot(GaussianBlur(7 px, clean_rgb), (0.2126, 0.7152, 0.0722))
+  t = smoothstep(lo, hi, tone)
+  coverage = mix(coverage_min, coverage_max, t)
+  cloud = smoothstep(lo, hi - 0.09, tone)
+  body = max(sin(pi*t), 0)^1.3
+
+At zero-based full-frame pixel coordinates x,y, form a 45-degree screen with
+a 14 px pitch and slow phase variation in each direction.
+
+  u = (x + y)/(sqrt(2)*14) + 0.13*sin(x/157 + y/181)
+  v = (y - x)/(sqrt(2)*14) + 0.11*sin(y/139 - x/211)
+  warp = cos(2*pi*u), weft = cos(2*pi*v)
+  bias = 0.53 + 0.16*body
+  raised = bias*warp + (1-bias)*weft
+
+Calculate the threshold as the (1-coverage) quantile of the screen across a
+periodic cell. Use a 192 × 192 phase grid and 257 uniformly spaced quantiles
+for each of the three adjacent bias weights 0.53, 0.61 and 0.69. Interpolate
+among the sampled quantiles and the two enclosing bias weights. The highlight
+mask is smoothstep(-0.055, 0.055, raised-threshold). The screen forms bright
+dots at low coverage, diagonals near the middle, and ink pinholes in pale paint.
+
+  pressure = 0.95 + 0.05*sin(x/59 + y/43)*cos(y/89 - x/109)
+  fiber = smoothstep(0.72, 1.75, abs(warp-weft))
+
+  setting             day                         night
+  tone lo, hi         0.27, 0.95                  0.10, 0.67
+  coverage min, max   0.18, 0.86                  0.15, 0.84
+  light sky, cloud    #b1d3ff, #f6faff             #577cbb, #d1e4ff
+  ink sky, cloud      #172d91, #243957             #071325, #142a52
+  light mix           0.70, 0.62                  0.51, 0.53
+  ink mix             0.17, 0.58                  0.10, 0.54
+  fiber floor, gain   0.08, 0.27                  0.025, 0.13
+
+Interpolate sky and cloud colors and mix weights using cloud. Build highlights
+by mixing clean RGB toward the light color using light mix times pressure.
+Build shadows by mixing clean RGB toward the ink color at ink mix, then toward
+the light color at pressure*(fiber_floor + fiber_gain*fiber)*(1 - 0.84*cloud).
+Mix shadow to highlight using the screen mask, clamp to [0,1], round to 8 bits
+and save to PNG at compression level 6.
+
+Visual review
+--------------
+
+Compared the clean and halftone versions in sky, transition and cloud-crown
+crops at 4K, 1440p and 1080p. The halftone dots and diagonals are still
+distinguishable at 1080p. No large moire bands were apparent in those crops.
+The curves of the cloud silhouettes are preserved in both modes. The halftone
+night image has a mean linear relative luminance of 0.06588. No visible living
+subjects, signatures, lettering, logos or watermarks were found.
+
+A simulated Cloud bar was composited over a 4 px Gaussian blur at 616 × 346,
+using the companion plan's gradient fills and text colors. The halftone pair
+had minimum modeled text contrast, in top/bottom/left/right order, of
+5.55 / 7.35 / 5.83 / 6.68 to 1 by day and 14.93 / 10.92 / 9.79 / 7.44 to 1 by
+night. The simulated daylight bar still falls below the plan's 7:1 target on
+three edges. Native Cloud rendering and hardware scaling remain untested.
+
+Provenance and release status
+------------------------------
+
+Both masters are original AI-generated artwork. Provider terms reference,
+checked 2026-11-24, https://openai.com/policies/eu-terms-of-use/
+Release license and distribution clearance are undecided.
+
+Exact daylight generation prompt
+--------------------------------
+
+Use case: illustration-story.
+Asset type: Original full-bleed desktop wallpaper for Cloud, the day master of a matched day/night pair.
+Canvas: 16:9 horizontal landscape, target 3840×2160, render at the largest native 16:9 size available.
+Scene: A cobalt-blue mid-day sky entirely filled by sky and clouds. Compose a monumental asymmetrical cumulus massif emerging from the lower right. An arc of stacked, sculptural billows rises to a crown around 70% of the frame width and 32% of the height. The broader mass follows a gently rising diagonal from the bottom middle toward the right, with a softer distant bank skimming the lower left. Let deep blue sky sweep around the cloud crown and across the upper left. Resolve the center as a broad soft transition with no hard horizontal division. Extend broad quiet color changes to all four edges, with no dedicated empty strip and no small bright flecks near the perimeter.
+Color and lighting: Rich Klein cobalt and ultramarine sky, around #1b4ed8 and #2c6bff. Luminous alabaster #f6f9ff highlights sculpt rounded crests, set against blue periwinkle #7da4e8 and slate-cerulean #5280d6 shadow folds. Strong clarity between sky and the sculpted clouds, softly dispersed midday light and blue atmospheric distance.
+Medium: Painterly acrylic and gouache sky study, with real volumetric shading, layered pigment and confident soft brushwork. Quiet woven-linen grain in the paint, fine and controlled. Keep the painting legible as large beautiful masses at thumbnail size. Avoid a heavy, noisy or distorted grid, since a fine canvas-pass candidate will be compared separately.
+Output: Edge-to-edge artwork only. Pure sky and cloud. No visible sun or moon disk, no stars, ground, sea, buildings, aircraft, power lines, text, signature, watermark, frame, logo or interface.
+
+
+Image constraint:
+Exclude all living organisms and their recognizable depictions: people, animals, plants, fungi and microorganisms. This includes bodies, faces, silhouettes, reflections, illustrations and sculptures of them. Use only nonliving subjects and materials.
+
+Exact moonlight edit prompt
+---------------------------
+
+Use case: lighting-weather.
+Asset type: 16:9 full-bleed desktop wallpaper, the matched moonlit companion to the Cloud daylight master.
+Input image: The supplied daylight cloud painting is the edit target. Change only the lighting, values and color.
+Lock the image geometry. Keep the exact same crop, camera, painted brush marks, silhouette of every cloud and every internal contour. In particular preserve the arc of billows toward the crest on the upper right, the lower-right foreground and the distant lower-left bank in their exact original positions. The silhouette should remain in register if the two images are stacked as layers; do not redraw, extend, resize, shift, or move any cloud.
+Relight it as quiet midnight. Move the open sky into deep velvety midnight ultramarine around #091124 to #162952, with the deepest reaches overhead. Paint the existing cloud crests in cool silver-blue moonlight, around #bcd4ff to #dce9ff on the very smallest accents, with muted slate-cobalt #324e8a midtones and #0d1833 bases. Let the strongest few glints still feel gently moonlit. Keep the overall image low-glare and distinctly dark blue, while preserving separation between the overlapping cloud masses and the tactile acrylic/gouache brushwork.
+Output pure sky and cloud, edge to edge with no visible moon or sun, no stars, ground, ocean, text, signature, watermark, frame, logo, structures, aircraft, or interface. Retain a widescreen 16:9 canvas and use the highest available resolution.
+
+
+Image constraint:
+Exclude all living organisms and their recognizable depictions: people, animals, plants, fungi and microorganisms. This includes bodies, faces, silhouettes, reflections, illustrations and sculptures of them. Use only nonliving subjects and materials.
+
+Cloudscape halftone gallery variants
+====================================
+
+The day and night files in assets/wallpapers/ are 3840 × 2160 Lanczos upscales with a
+centered 16:9 crop of the 1672 × 941 PNG masters. They ship as selectable
+stills in the Wallpapers picker. Artwork licensing remains undecided.
+
+Edited 2026-11-30 with the built-in ImageGen tool. Model version and seed
+were not reported. The previews retain the generated pixel dimensions.
+The source wallpapers come from the Cloudscape theme in this checkout.
+
+## Day
+
+Source `themes/cloud/wp-light.png` (SHA-256 `994d261a1c78591af1b2ee9058273953a3cc3c56c729b2b146c5671c5686f72b`).
+Preview `cloudscape-halftone-day.png` is 1672 × 941 PNG (SHA-256 `3e212b821857357a729f0301102a73174a30c8cbfa470cb8d8b1798bce88b1f2`).
+
+Use case: style-transfer. Wallpaper edit from the attached image as the sole edit target. Keep the exact wide 16:9 camera framing, cloud silhouettes, cloudbank placement, color balance, lighting and spacious sky. Make a restrained editorial print treatment using real AM halftone: visible small circular ink dots on a regular diagonal grid, varying dot diameter with tone, tucked into the cloud midtones and shadow transitions. Let the dots carry some shading where the original texture is most brushy. Keep realistic soft cloud volume and detailed highlights, with halftone visible at desktop scale when viewed closely. Preserve the upper sky's smooth negative space for the desktop bar. No uniform dot overlay across the frame, no moiré or noisy grain, no illustrated outlines, color shift, text, frame or added objects. Highest available wide landscape output. Daylight palette stays vivid cobalt and airy white. Blue ink dots taper in the brighter cloud folds.
+
+## Night
+
+Source `themes/cloud/wp.png` (SHA-256 `459ca0f1df71c0fa74ce6748e4fcbcb4915fd8ed4b1471a69ee3728914cd7b88`).
+Preview `cloudscape-halftone-night.png` is 1672 × 941 PNG (SHA-256 `38a60ff922c7e917f30364dfdbdff2ea74c5264035dd0de59b2a2cd866d7294d`).
+
+Use case: style-transfer. Wallpaper edit. Image 1 is the only composition and color target: the original dark indigo Cloudscape. Image 2 is a technique reference only: see how its cloud midtones resolve into visible printed dots. Put that same visibly recognizable halftone treatment into Image 1. Lock Image 1's 16:9 crop, realistic cloudbank shape and position, rich navy sky and cold periwinkle moonlit edges. In the mid-blue cloud folds across the center-right and lower-right, print a regular diagonal field of crisp round ink dots of varying size, deep blue on blue, deliberately strong enough to read as halftone at half-size. Match Image 2's dot spacing and clearly defined texture. Let the pattern taper out before the highlights and the darkest shadow creases. Preserve realistic rounded cloud volumes and the dark uncluttered sky. Keep all colors nocturnal. Do not copy Image 2's brightness or introduce any dust, sparkles, uniform overlay, outlines, new objects, frames or type. Highest available wide landscape output.
+
+4K delivery SHA-256
+2a238745654df3a4c46d767cacd533748b65ecf720994903bd6a9e0d4d4ede00  assets/wallpapers/cloudscape-halftone-day.png
+a1903e99b99e9a4108ab0595922d06f3b07c8091451d46def50126faa6d71787  assets/wallpapers/cloudscape-halftone-night.png

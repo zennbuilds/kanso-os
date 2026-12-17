@@ -1,0 +1,41 @@
+BasedOnStyle: Google
+Language: Cpp
+
+# --- WICHTIG: Versionierung (Für C++ Features aus Seite 16) ---
+# Der Guide nutzt C++ Features wie "auto" (CPPA10) und "Range-based for" (CPPA4).
+# "Latest" stellt sicher, dass diese korrekt formatiert werden.
+Standard: Latest
+
+# --- Einrückung (Regeln A1, CL2) ---
+# Gilt für C und C++ gleichermaßen.
+IndentWidth: 3
+TabWidth: 3
+UseTab: Never
+
+# --- Klammern (Regeln CL1, CL5, CPPK1) ---
+# Allman erzwingt den Zeilenumbruch vor der öffnenden Klammer.
+# Dies gilt für C-Funktionen und C++-Klassen/Methoden.
+BreakBeforeBraces: Allman
+IndentCaseLabels: true
+
+# --- Pointer und Referenzen (Regel DV5 & CPPA2) ---
+# DV5 (C): "int* piVal" -> Linksbuendig 
+# CPPA2 (C++): "uint32_t& ru32Val" -> Linksbuendig für Referenzen 
+PointerAlignment: Left
+DerivePointerAlignment: false
+
+# --- Leerzeichen (Regeln CL3, CL5) ---
+SpaceBeforeParens: ControlStatements
+SpaceAroundPointerQualifiers: Default
+
+# --- Zeilenbeschränkungen ---
+ColumnLimit: 120
+AllowShortFunctionsOnASingleLine: None
+AllowShortBlocksOnASingleLine: Never
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+
+# --- C++ Spezifisches (Regel CPPA9) ---
+# Verhindert, dass Initialisierungslisten (Braced Init) wie "int x{0};"
+# fälschlicherweise wie Codeblöcke umgebrochen werden.
+Cpp11BracedListStyle: true

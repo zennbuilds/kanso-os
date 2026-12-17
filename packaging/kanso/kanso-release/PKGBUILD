@@ -1,0 +1,33 @@
+# Maintainer: Kanso OS <packaging@kanso-os.org>
+# System identification files (os-release, lsb-release, and ALPM refresh hook).
+
+pkgname=kanso-release
+pkgver=0.1.0
+pkgrel=2
+pkgdesc='Kanso OS system identification files (os-release and lsb-release)'
+arch=('any')
+url='https://github.com/zennbuilds/kanso-os'
+license=('MIT')
+depends=('filesystem')
+provides=('lsb-release')
+conflicts=('lsb-release')
+backup=('etc/lsb-release')
+source=(
+  'os-release'
+  'lsb-release'
+  'kanso-release.hook'
+)
+sha256sums=(
+  'a8c5a79e2703333026ac5e24aa335c7811e102673b12874f6816c5d350cd50db'
+  'ae4ea827584c5888a6296dcba8c906ce8d395e667b47a423ed9ff00041d9aee6'
+  'e77a68d1403c4c2bc09625b58c3b4103ed2d6e40c0f1e4f447f40f9e4b7daae1'
+)
+
+package() {
+  local src="${KANSO_SRC_ROOT:-${startdir}/../../..}"
+  install -Dm644 "${src}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 "${srcdir}/os-release" "${pkgdir}/usr/lib/kanso/os-release"
+  install -Dm644 "${srcdir}/lsb-release" "${pkgdir}/usr/lib/kanso/lsb-release"
+  install -Dm644 "${srcdir}/lsb-release" "${pkgdir}/etc/lsb-release"
+  install -Dm644 "${srcdir}/kanso-release.hook" "${pkgdir}/usr/share/libalpm/hooks/90-kanso-release.hook"
+}

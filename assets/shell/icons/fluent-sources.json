@@ -1,0 +1,54 @@
+{
+  "project": "Fluent UI System Icons",
+  "repository": "https://github.com/microsoft/fluentui-system-icons",
+  "revision": "4c94ad5f4081168c0d45bdc368f230ecb757cd09",
+  "license": "MIT",
+  "license_file": "licenses/fluent-MIT.txt",
+  "icons": {
+    "kanso-speaker-symbolic.svg": {
+      "source": "assets/Speaker 2/SVG/ic_fluent_speaker_2_20_filled.svg",
+      "sha256": "fd264fabe188427f0356514cf9479ea444e23eee196dc0272f7b2ba10cb484ee",
+      "modifications": []
+    },
+    "kanso-speaker-muted-symbolic.svg": {
+      "source": "assets/Speaker Mute/SVG/ic_fluent_speaker_mute_20_filled.svg",
+      "sha256": "c00bb83a00ff20ff84f2902c0dc67b58543b48d29453e355a689e398f69cce4c",
+      "modifications": []
+    },
+    "kanso-moon-symbolic.svg": {
+      "source": "assets/Weather Moon/SVG/ic_fluent_weather_moon_20_filled.svg",
+      "sha256": "27000cd1c96f39d543fadc5c9435abbeb08d6ceb4af0e56e316b008bdc87a8e6",
+      "modifications": []
+    },
+    "kanso-notification-symbolic.svg": {
+      "source": "assets/Alert/SVG/ic_fluent_alert_20_filled.svg",
+      "sha256": "76652e9d09421b7ac77e540d907f54586b563c9ac253c0593e3283206812e932",
+      "modifications": []
+    },
+    "kanso-shooting-star-symbolic.svg": {
+      "source": "assets/Star/SVG/ic_fluent_star_20_filled.svg",
+      "sha256": "81784fe79cae62b5d4c0ed90741d32f276321d841b45c173592df72adf30623b",
+      "modifications": []
+    },
+    "kanso-ethernet-symbolic.svg": {
+      "source": "assets/Desktop/SVG/ic_fluent_desktop_20_filled.svg",
+      "sha256": "1d4810dbebdf1a1a8b7641d076d7e4ebdd5de868397778a4b5dc80f10dba2ddc",
+      "modifications": []
+    },
+    "kanso-awake-symbolic.svg": {
+      "source": "assets/Drink Coffee/SVG/ic_fluent_drink_coffee_20_filled.svg",
+      "sha256": "5834dd7a9df5b4f95c7ca5bec9a9fa92faed2edd690823e6b716749d6d087fec",
+      "modifications": []
+    },
+    "kanso-media-symbolic.svg": {
+      "source": "assets/Music Note 2/SVG/ic_fluent_music_note_2_20_filled.svg",
+      "sha256": "9dd38c62dac5532a5ee8c0bf2b6d153c7511f768d8dac47a18b02cbe34471cef",
+      "modifications": []
+    },
+    "kanso-airplane-symbolic.svg": {
+      "source": "assets/Airplane/SVG/ic_fluent_airplane_20_filled.svg",
+      "sha256": "879d745c703dca68cad1afe6e988793e9dbf06203da3a99800760e4d009ee71d",
+      "modifications": []
+    }
+  }
+}

@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# Detect target machine hardware (CPU microcode, GPU drivers, VM guest agents, audio firmware)
+# and emit the matching offline-mirror delta package list.
+#
+# Every package emitted here MUST also appear in
+# iso/builder/build-offline-mirror.sh (HARDWARE_DELTA_CANDIDATES); the
+# regression tests cross-check the two lists so an offline install can never
+# fail with "target not found" on a detected vendor.
+#
+# Test/fixture overrides (never set in production):
+#   KANSO_HARDWARE_CPUINFO   alternate /proc/cpuinfo path
+#   KANSO_HARDWARE_PCI_FILE  read this file instead of running lspci
+#   KANSO_HARDWARE_DMI_ROOT  alternate DMI sysfs root
+set -euo pipefail
+
+JSON_MODE=0
+if [[ "${1:-}" == "--json" ]]; then
+  JSON_MODE=1
+fi
+
+CPUINFO_FILE="${KANSO_HARDWARE_CPUINFO:-/proc/cpuinfo}"
+DMI_ROOT="${KANSO_HARDWARE_DMI_ROOT:-/sys/devices/virtual/dmi/id}"
+if [[ ! -d "${DMI_ROOT}" && -d /sys/class/dmi/id ]]; then
+  DMI_ROOT=/sys/class/dmi/id
+fi
+
+CPU_VENDOR="unknown"
+if grep -qi 'GenuineIntel' "${CPUINFO_FILE}" 2>/dev/null; then
+  CPU_VENDOR="intel"
+elif grep -qi 'AuthenticAMD' "${CPUINFO_FILE}" 2>/dev/null; then
+  CPU_VENDOR="amd"
+fi
+
+if [[ -n "${KANSO_HARDWARE_PCI_FILE:-}" ]]; then
+  PCI_DUMP="$(cat -- "${KANSO_HARDWARE_PCI_FILE}" 2>/dev/null || true)"
+elif command -v lspci >/dev/null 2>&1; then
+  PCI_DUMP="$(lspci -nn 2>/dev/null || true)"
+else
+  PCI_DUMP=""
+fi
+
+GPU_VENDORS=()
+PACKAGES=()
+WARNINGS=()
+
+if [[ "${CPU_VENDOR}" == "intel" ]]; then
+  PACKAGES+=(intel-ucode thermald)
+elif [[ "${CPU_VENDOR}" == "amd" ]]; then
+  PACKAGES+=(amd-ucode)
+fi
+
+# Match vendor tokens only after the PCI device class colon with word
+# boundaries so "VGA compatible controller" never false-matches "ATI".
+if grep -Eqi '(VGA|3D|Display)[^:]*:.*\bNVIDIA\b' <<<"${PCI_DUMP}"; then
+  GPU_VENDORS+=(nvidia)
+  PACKAGES+=(dkms linux-headers nvidia-open-dkms nvidia-utils libva-nvidia-driver egl-wayland)
+  WARNINGS+=("nvidia-open-dkms supports Turing and newer GPUs; older NVIDIA cards may need a legacy driver that is not in the offline mirror and could fall back to basic display output.")
+fi
+if grep -Eqi '(VGA|3D|Display)[^:]*:.*\b(AMD|ATI|Radeon|Advanced Micro Devices)\b' <<<"${PCI_DUMP}"; then
+  GPU_VENDORS+=(amd)
+  PACKAGES+=(mesa vulkan-radeon xf86-video-amdgpu)
+fi
+if grep -Eqi '(VGA|3D|Display)[^:]*:.*\bIntel\b' <<<"${PCI_DUMP}"; then
+  GPU_VENDORS+=(intel)
+  PACKAGES+=(mesa vulkan-intel intel-media-driver vpl-gpu-rt)
+fi
+if grep -Eqi '(VGA|3D|Display)[^:]*:.*\b(Virtio|QXL|VMware|Red Hat|Bochs|VirtualBox)\b' <<<"${PCI_DUMP}"; then
+  GPU_VENDORS+=(vm)
+  PACKAGES+=(mesa vulkan-virtio qemu-guest-agent spice-vdagent)
+fi
+
+# VM fallback when lspci is missing or reports no display device: DMI vendor/
+# product strings, then systemd-detect-virt. This keeps QEMU/KVM/VMware guests
+# (and the lab VM) on the virtio/guest-agent path instead of the mesa-only one.
+IS_VM=0
+if [[ "${GPU_VENDORS[*]:-}" != *vm* ]]; then
+  DMI_TEXT=""
+  for field in sys_vendor product_name product_family; do
+    if [[ -r "${DMI_ROOT}/${field}" ]]; then
+      DMI_TEXT+=" $(cat -- "${DMI_ROOT}/${field}" 2>/dev/null || true)"
+    fi
+  done
+  if grep -Eqi 'qemu|kvm|virtualbox|vmware|virtual machine|innotek|xen' <<<"${DMI_TEXT}"; then
+    IS_VM=1
+  elif command -v systemd-detect-virt >/dev/null 2>&1; then
+    virt_kind="$(systemd-detect-virt 2>/dev/null || true)"
+    case "${virt_kind}" in
+      qemu|kvm|vmware|xen|virtualbox|hyperv|microsoft) IS_VM=1 ;;
+    esac
+  fi
+fi
+if [[ "${IS_VM}" -eq 1 ]]; then
+  GPU_VENDORS+=(vm)
+  PACKAGES+=(mesa vulkan-virtio qemu-guest-agent spice-vdagent)
+fi
+
+# Unknown/fallback GPU (no PCI display line at all, e.g. missing lspci on bare
+# metal): mesa in the root image / offline mirror is the safe generic driver.
+if [[ "${#GPU_VENDORS[@]}" -eq 0 ]]; then
+  GPU_VENDORS+=(fallback)
+  PACKAGES+=(mesa)
+  WARNINGS+=("No recognised GPU was detected; installing the generic Mesa fallback driver.")
+fi
+
+if grep -Eqi 'Audio.*Intel|Multimedia audio' <<<"${PCI_DUMP}"; then
+  PACKAGES+=(sof-firmware alsa-ucm-conf)
+fi
+
+# Deduplicate package list deterministically.
+UNIQUE_PKGS=()
+if [[ "${#PACKAGES[@]}" -gt 0 ]]; then
+  mapfile -t UNIQUE_PKGS < <(printf '%s\n' "${PACKAGES[@]}" | awk 'NF && !seen[$0]++')
+fi
+
+if [[ "${JSON_MODE}" -eq 1 ]]; then
+  python3 - "${CPU_VENDOR}" "${GPU_VENDORS[*]:-}" "${UNIQUE_PKGS[*]:-}" -- ${WARNINGS[@]+"${WARNINGS[@]}"} <<'PY'
+import json
+import sys
+
+cpu = sys.argv[1]
+gpus = [x for x in sys.argv[2].split() if x]
+pkgs = [x for x in sys.argv[3].split() if x]
+sep = sys.argv.index("--", 4)
+warnings = [w for w in sys.argv[sep + 1 :] if w]
+print(json.dumps(
+    {"cpu_vendor": cpu, "gpu_vendors": gpus, "packages": pkgs, "warnings": warnings},
+    indent=2,
+))
+PY
+else
+  if [[ "${#UNIQUE_PKGS[@]}" -gt 0 ]]; then
+    printf '%s\n' "${UNIQUE_PKGS[@]}"
+  fi
+fi

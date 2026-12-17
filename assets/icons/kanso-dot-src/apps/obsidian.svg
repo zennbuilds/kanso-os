@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!--PLATE-->
+
+  <path d="M32 14 L46 25 L41 48 L24 46 L18 28 Z" fill="{{LAYER_1}}"/>
+  <path d="M32 14 L46 25 L35 36 L24 27 Z" fill="{{LAYER_2}}"/>
+  <path d="M35 36 L46 25 L41 48 L24 46 Z" fill="{{LAYER_3}}"/>
+  <circle cx="32" cy="24" r="2.4" fill="{{ACCENT}}"/>
+</svg>

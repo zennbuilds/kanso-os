@@ -1,0 +1,10 @@
+[Unit]
+Description=Apply Restic retention policy
+ConditionPathExists=%S/kanso-backup/restic.env
+ConditionPathExists=%S/kanso-backup/restic-password
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/share/kanso/source/scripts/backup_now.sh prune
+Nice=15
+IOSchedulingClass=idle

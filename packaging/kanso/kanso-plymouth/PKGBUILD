@@ -1,0 +1,50 @@
+# Maintainer: Kanso OS <packaging@kanso-os.org>
+# Zero-delay Kanso OS Plymouth boot splash theme and plymouthd.conf drop-in.
+
+pkgname=kanso-plymouth
+pkgver=0.1.0
+pkgrel=2
+pkgdesc='Zero-delay geometric Kanso OS Plymouth boot splash theme and configuration drop-in'
+arch=('any')
+url='https://github.com/zennbuilds/kanso-os'
+license=('MIT')
+depends=('plymouth')
+source=('kanso-plymouth.conf')
+sha256sums=('c23d4fad048bab110487e910b4a82623a90b9d0a8100201cf9da9cc92ba34329')
+
+_kanso_src() {
+  if [[ -n "${KANSO_SRC_ROOT:-}" && -d "${KANSO_SRC_ROOT}" ]]; then
+    printf '%s\n' "${KANSO_SRC_ROOT}"
+  elif [[ -d "${srcdir}/kanso-src" ]]; then
+    printf '%s\n' "${srcdir}/kanso-src"
+  else
+    printf '%s\n' "${startdir}/../../.."
+  fi
+}
+
+package() {
+  local src
+  src="$(_kanso_src)"
+  install -Dm644 "${src}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+
+  # 1. Install system/plymouth/kanso/ theme definition, script, and rendered PNG assets.
+  install -dm755 "${pkgdir}/usr/share/plymouth/themes/kanso"
+  install -Dm644 "${src}/system/plymouth/kanso/kanso.plymouth" \
+    "${pkgdir}/usr/share/plymouth/themes/kanso/kanso.plymouth"
+  install -Dm644 "${src}/system/plymouth/kanso/kanso.script" \
+    "${pkgdir}/usr/share/plymouth/themes/kanso/kanso.script"
+
+  local asset
+  for asset in "${src}/system/plymouth/kanso"/*.png; do
+    [[ -f "${asset}" ]] || continue
+    install -Dm644 "${asset}" "${pkgdir}/usr/share/plymouth/themes/kanso/$(basename "${asset}")"
+  done
+
+  # 2. Install plymouthd.conf drop-in (Theme=kanso, ShowDelay=0).
+  install -Dm644 "${srcdir}/kanso-plymouth.conf" \
+    "${pkgdir}/etc/plymouth/plymouthd.conf.d/10-kanso.conf"
+  install -Dm644 "${srcdir}/kanso-plymouth.conf" \
+    "${pkgdir}/usr/share/kanso/plymouth/plymouthd.conf"
+
+  chmod -R u+rwX,go+rX,go-w "${pkgdir}"
+}

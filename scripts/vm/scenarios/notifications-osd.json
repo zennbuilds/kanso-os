@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "name": "Notification toasts and shell OSD feedback",
+  "duration": 12,
+  "expect_change": true,
+  "steps": [
+    {
+      "at": 0.4,
+      "label": "Show long-body notification toast",
+      "command": "notify-send \"Kanso OS test\" \"This is a long notification body to check wrapping in the toast and in the notification center list.\""
+    },
+    {
+      "at": 2.4,
+      "label": "Show second notification toast",
+      "command": "notify-send \"Second notification\" \"Short body\""
+    },
+    {
+      "at": 5.2,
+      "label": "Cycle production shell feedback states",
+      "command": "\"$HOME/.local/share/kanso/source/scripts/shell_feedback.sh\" --demo"
+    }
+  ],
+  "cleanup": [
+    "true"
+  ]
+}

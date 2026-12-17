@@ -1,0 +1,13 @@
+[Unit]
+Description=Desktop agent access through Cua Driver
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python "%h/.local/share/kanso/source/scripts/cua_access.py" _serve
+RuntimeDirectory=kanso-cua-driver
+RuntimeDirectoryMode=0700
+UMask=0077
+KillMode=control-group
+TimeoutStopSec=10
+# Started only by Settings or the actual Hyprland login after local enablement.
+# It has no socket activation or default target that could grant access on copy.

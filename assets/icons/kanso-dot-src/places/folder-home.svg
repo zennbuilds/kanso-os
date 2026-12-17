@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!--PLATE-->
+
+  <path d="M14 22 A4 4 0 0 1 18 18 H28 L32 22 H46 A4 4 0 0 1 50 26 V44 A4 4 0 0 1 46 48 H18 A4 4 0 0 1 14 44 Z" fill="{{LAYER_1}}"/>
+  <rect x="17" y="23" width="30" height="20" rx="3" fill="{{LAYER_2}}"/>
+  <rect x="14" y="27" width="36" height="21" rx="4.5" fill="{{LAYER_3}}"/>
+
+  <path d="M25 38.5 L32 32.5 L39 38.5 V44 H25 Z" fill="{{PLATE_BG}}"/>
+  <circle cx="32" cy="39" r="1.8" fill="{{ACCENT}}"/>
+</svg>

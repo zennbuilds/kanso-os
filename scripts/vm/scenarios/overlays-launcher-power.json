@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "name": "App launcher and power menu overlays",
+  "duration": 11,
+  "expect_change": true,
+  "steps": [
+    {
+      "at": 0.4,
+      "label": "Open app launcher",
+      "command": "bash ~/.local/share/kanso/source/scripts/app_launcher.sh </dev/null >/dev/null 2>&1 &"
+    },
+    {
+      "at": 3.2,
+      "label": "Close app launcher",
+      "command": "python3 -c \"import json,os,subprocess,signal; cs=json.loads(subprocess.check_output(['hyprctl','clients','-j'])); [os.kill(c['pid'], signal.SIGTERM) for c in cs if c.get('class') == 'org.kanso_os.AppLauncher']\"; true"
+    },
+    {
+      "at": 4.2,
+      "label": "Open power menu",
+      "command": "bash ~/.local/share/kanso/source/scripts/power_menu.sh </dev/null >/dev/null 2>&1 &"
+    },
+    {
+      "at": 8.0,
+      "label": "Close power menu",
+      "command": "python3 -c \"import json,os,subprocess,signal; cs=json.loads(subprocess.check_output(['hyprctl','clients','-j'])); [os.kill(c['pid'], signal.SIGTERM) for c in cs if c.get('class') == 'org.kanso_os.PowerMenu']\"; true"
+    }
+  ],
+  "cleanup": [
+    "python3 -c \"import json,os,subprocess,signal; cs=json.loads(subprocess.check_output(['hyprctl','clients','-j'])); [os.kill(c['pid'], signal.SIGTERM) for c in cs if c.get('class') in ('org.kanso_os.AppLauncher', 'org.kanso_os.PowerMenu')]\"; true"
+  ]
+}

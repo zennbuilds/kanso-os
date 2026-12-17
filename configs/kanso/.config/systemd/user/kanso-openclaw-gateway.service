@@ -1,0 +1,12 @@
+[Unit]
+Description=Kanso OS headless OpenClaw Gateway for Personal Companion
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python "%h/.local/share/kanso/source/scripts/openclaw_runtime.py" _serve
+UMask=0077
+KillMode=control-group
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+# Opt-in core plugin service: started only when Personal Companion is enabled.

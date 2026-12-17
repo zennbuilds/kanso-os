@@ -1,0 +1,12 @@
+[Unit]
+Description=Encrypted Restic backup to Google Drive
+Documentation=https://restic.readthedocs.io/
+ConditionPathExists=%S/kanso-backup/restic.env
+ConditionPathExists=%S/kanso-backup/restic-password
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/share/kanso/source/scripts/backup_now.sh backup
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

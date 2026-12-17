@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Kanso OS">
+  <title>Kanso OS</title>
+  <rect x="24" y="24" width="464" height="464" rx="112" ry="112" fill="#14161b" stroke="#383d48" stroke-width="10"/>
+  <polygon fill="#f4f6fa" points="124,116 202,116 202,396 124,396"/>
+  <polygon fill="#f4f6fa" points="228,116 396,116 228,284"/>
+  <polygon fill="#f4f6fa" points="304,242 396,334 396,396 322,396 242,316"/>
+</svg>

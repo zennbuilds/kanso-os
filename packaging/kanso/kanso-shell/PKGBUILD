@@ -1,0 +1,111 @@
+# Maintainer: Kanso OS <packaging@kanso-os.org>
+# Native GTK4 + gtk4-layer-shell Rust desktop shell (org.kanso_os.Shell).
+
+pkgname=kanso-shell
+pkgver=0.1.0
+pkgrel=2
+pkgdesc='Native GTK4 + gtk4-layer-shell desktop shell for Kanso OS'
+arch=('x86_64')
+url='https://github.com/zennbuilds/kanso-os'
+license=('MIT' 'LGPL-3.0-only')
+depends=(
+  'cairo'
+  'gdk-pixbuf2'
+  'gtk4'
+  'gtk4-layer-shell'
+  'hicolor-icon-theme'
+  'pango'
+  'wayland'
+)
+makedepends=(
+  'cargo'
+  'pkgconf'
+  'rust'
+)
+options=('!lto')
+
+_kanso_src() {
+  if [[ -n "${KANSO_SRC_ROOT:-}" && -d "${KANSO_SRC_ROOT}" ]]; then
+    printf '%s\n' "${KANSO_SRC_ROOT}"
+  elif [[ -d "${srcdir}/kanso-src" ]]; then
+    printf '%s\n' "${srcdir}/kanso-src"
+  else
+    printf '%s\n' "${startdir}/../../.."
+  fi
+}
+
+prepare() {
+  local src
+  src="$(_kanso_src)"
+  export CARGO_HOME="${srcdir}/cargo-home"
+  if [[ -z "${CARGO_NET_OFFLINE:-}" ]]; then
+    cargo fetch --locked --manifest-path "${src}/native/shell/Cargo.toml"
+  fi
+}
+
+build() {
+  local src offline_flag=()
+  src="$(_kanso_src)"
+  export CARGO_HOME="${srcdir}/cargo-home"
+  export CARGO_TARGET_DIR="${srcdir}/target"
+  if [[ -n "${CARGO_NET_OFFLINE:-}" ]]; then
+    offline_flag=(--offline)
+  fi
+  cargo build \
+    --release \
+    --locked \
+    "${offline_flag[@]}" \
+    --manifest-path "${src}/native/shell/Cargo.toml"
+}
+
+package() {
+  local src
+  src="$(_kanso_src)"
+  install -Dm644 "${src}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+
+  install -Dm644 "${startdir}/THIRD-PARTY.txt" "${pkgdir}/usr/share/licenses/${pkgname}/THIRD-PARTY.txt"
+
+  # Packaged native shell binary (never includes Cargo target intermediates or source).
+  install -Dm755 "${srcdir}/target/release/kanso-shell" "${pkgdir}/usr/bin/kanso-shell"
+
+  # Packaged systemd user unit for org.kanso_os.Shell.
+  install -Dm644 /dev/stdin "${pkgdir}/usr/lib/systemd/user/kanso-shell.service" <<'UNIT'
+[Unit]
+Description=Kanso OS Desktop Shell (org.kanso_os.Shell)
+PartOf=kanso-desktop-session.target
+StartLimitIntervalSec=30
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python /usr/lib/kanso/scripts/shell_session.py
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5
+UNIT
+
+  # Runtime charging rail and shared scroll-edge styling.
+  install -Dm644 "${src}/native/shell/charging-rail.json" \
+    "${pkgdir}/usr/share/kanso/shell/charging-rail.json"
+  if [[ -f "${src}/native/shell/src/config/scroll_edges.css" ]]; then
+    install -Dm644 "${src}/native/shell/src/config/scroll_edges.css" \
+      "${pkgdir}/usr/share/kanso/shell/scroll_edges.css"
+  fi
+
+  # Symbolic icons only (no source/test/dev metadata).
+  install -dm755 "${pkgdir}/usr/share/icons/hicolor/scalable/status"
+  install -dm755 "${pkgdir}/usr/share/kanso/shell/icons"
+  local icon
+  for icon in "${src}/assets/shell/icons"/kanso-*.svg; do
+    [[ -f "${icon}" ]] || continue
+    install -Dm644 "${icon}" "${pkgdir}/usr/share/icons/hicolor/scalable/status/$(basename "${icon}")"
+    install -Dm644 "${icon}" "${pkgdir}/usr/share/kanso/shell/icons/$(basename "${icon}")"
+  done
+
+  if [[ -d "${src}/assets/shell/icons/licenses" ]]; then
+    install -dm755 "${pkgdir}/usr/share/licenses/${pkgname}"
+    cp -a "${src}/assets/shell/icons/licenses/." "${pkgdir}/usr/share/licenses/${pkgname}/"
+  fi
+
+  chmod -R u+rwX,go+rX,go-w "${pkgdir}"
+}

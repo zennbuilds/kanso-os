@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="fm-plate" x1="32" y1="4" x2="32" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{LAYER_1}}"/>
+      <stop offset="1" stop-color="{{PLATE_BG}}"/>
+    </linearGradient>
+    <linearGradient id="fm-top-drawer" x1="32" y1="12" x2="32" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{LAYER_2}}"/>
+      <stop offset="1" stop-color="{{LAYER_1}}"/>
+    </linearGradient>
+    <linearGradient id="fm-bot-drawer" x1="32" y1="33" x2="32" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{LAYER_3}}"/>
+      <stop offset="1" stop-color="{{LAYER_2}}"/>
+    </linearGradient>
+  </defs>
+  <!--PLATE-->
+  <rect x="11" y="12.5" width="42" height="17.5" rx="6" fill="url(#fm-top-drawer)" stroke="{{PLATE_RIM}}" stroke-opacity="0.45" stroke-width="0.9"/>
+  <rect x="23.5" y="19.2" width="17" height="4.2" rx="2.1" fill="{{LAYER_3}}"/>
+  <rect x="11" y="33.5" width="42" height="18" rx="6" fill="url(#fm-bot-drawer)" stroke="{{PLATE_RIM}}" stroke-opacity="0.45" stroke-width="0.9"/>
+  <rect x="23.5" y="40.4" width="17" height="4.2" rx="2.1" fill="{{PLATE_BG}}"/>
+</svg>

@@ -1,0 +1,67 @@
+/* Neutral fallback; the theme switcher generates a palette-aware copy in
+ * ~/.local/state/kanso/hyprshell.css. */
+:root {
+  --bg-color: rgba(20, 20, 24, 0.96);
+  --bg-color-hover: rgba(48, 48, 58, 0.98);
+  --border-color: rgba(150, 150, 165, 0.48);
+  --border-color-active: rgba(245, 245, 250, 0.96);
+  --index-border-color: rgba(220, 220, 230, 0.86);
+  --origin-border-color: rgba(185, 185, 198, 0.86);
+  --text-color: rgba(245, 245, 248, 1);
+  --bg-window-color: rgba(48, 48, 58, 0.94);
+  --window-padding: 8px;
+  --border-style: solid;
+  --border-radius: 16px;
+  --border-size: 2px;
+}
+
+.window {
+  padding: 20px;
+}
+
+.monitor {
+  padding: 8px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+flowboxchild {
+  padding: 16px;
+}
+
+.client {
+  opacity: 1;
+  transform: scale(1);
+  transform-origin: center;
+  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.client.active {
+  border: 3px solid var(--border-color-active);
+  box-shadow: 0 0 0 2px var(--border-color-active),
+    0 10px 28px rgba(0, 0, 0, 0.24);
+  transform: scale(1.06);
+  z-index: 1;
+}
+
+/* The window that had focus before Alt-Tab opened gets a quiet solid halo. */
+.client.origin {
+  box-shadow: 0 0 0 1px var(--origin-border-color),
+    0 0 0 4px color-mix(in srgb, var(--origin-border-color), transparent 76%);
+}
+
+.client.active.origin {
+  box-shadow: 0 0 0 2px var(--border-color-active),
+    0 0 0 5px color-mix(in srgb, var(--origin-border-color), transparent 50%),
+    0 10px 28px rgba(0, 0, 0, 0.24);
+}
+
+/* Live captures should not inherit any card-level opacity. */
+.client-picture {
+  opacity: 1;
+  margin-top: 0;
+  margin-bottom: 0;
+}

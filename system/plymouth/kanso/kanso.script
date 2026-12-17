@@ -1,0 +1,304 @@
+# Kanso OS Plymouth Boot Splash
+# Pure geometric minimalism on #000000 for seamless UEFI -> greetd handoff.
+# Zero artificial delays; full LUKS disk encryption prompt support.
+
+Window.SetBackgroundTopColor(0.0, 0.0, 0.0);
+Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
+
+fun clamp(value, low, high)
+{
+    if (value < low)
+        return low;
+    if (value > high)
+        return high;
+    return value;
+}
+
+screen.x = Window.GetX();
+screen.y = Window.GetY();
+screen.w = Window.GetWidth();
+screen.h = Window.GetHeight();
+
+# Scale proportionally to display height so 1080p, 1440p, and 4K stay balanced.
+logo.size = clamp(Math.Int(screen.h * 0.14), 96, 256);
+ui.scale = clamp(logo.size / 152.0, 0.75, 1.5);
+
+# Centered geometric Kanso K mark
+logo.raw = Image("logo.png");
+logo.image = logo.raw.Scale(logo.size, logo.size);
+logo.sprite = Sprite(logo.image);
+logo.x = screen.x + Math.Int((screen.w - logo.size) / 2);
+logo.y = screen.y + Math.Int(screen.h * 0.45) - Math.Int(logo.size / 2);
+logo.sprite.SetPosition(logo.x, logo.y, 10);
+logo.sprite.SetOpacity(1);
+
+# Quiet indeterminate progress pulse directly below the logo (boot/resume only;
+# omitted on shutdown/reboot so power transitions never show a fake loader).
+plymouth_mode = Plymouth.GetMode();
+show_progress = (plymouth_mode != "shutdown" && plymouth_mode != "reboot");
+
+progress.track_w = Math.Int(180 * ui.scale);
+progress.track_h = clamp(Math.Int(4 * ui.scale), 3, 6);
+progress.pulse_w = Math.Int(64 * ui.scale);
+progress.pulse_h = progress.track_h;
+
+progress.track_image = Image("progress-track.png").Scale(progress.track_w, progress.track_h);
+progress.track_sprite = Sprite(progress.track_image);
+progress.x = screen.x + Math.Int((screen.w - progress.track_w) / 2);
+progress.y = logo.y + logo.size + Math.Int(logo.size * 0.24);
+progress.track_sprite.SetPosition(progress.x, progress.y, 15);
+
+progress.pulse_image = Image("progress-pulse.png").Scale(progress.pulse_w, progress.pulse_h);
+progress.pulse_sprite = Sprite(progress.pulse_image);
+progress.pulse_sprite.SetPosition(progress.x, progress.y, 16);
+progress.phase = 0.0;
+
+if (show_progress)
+{
+    progress.track_sprite.SetOpacity(1);
+    progress.pulse_sprite.SetOpacity(1);
+}
+else
+{
+    progress.track_sprite.SetOpacity(0);
+    progress.pulse_sprite.SetOpacity(0);
+}
+
+# Global UI state
+status = "normal";
+message.sprite = Sprite();
+message.sprite.SetOpacity(0);
+
+fun set_progress_visibility(visible)
+{
+    if (visible && global.show_progress)
+    {
+        progress.track_sprite.SetOpacity(1);
+        progress.pulse_sprite.SetOpacity(1);
+    }
+    else
+    {
+        progress.track_sprite.SetOpacity(0);
+        progress.pulse_sprite.SetOpacity(0);
+    }
+}
+
+fun refresh_callback()
+{
+    if (global.status == "normal" && global.show_progress)
+    {
+        # Calm cosine ease-in-out glide (~2s per sweep at 50Hz)
+        progress.phase += 0.032;
+        travel = progress.track_w - progress.pulse_w;
+        eased = 0.5 - 0.5 * Math.Cos(progress.phase);
+        progress.pulse_sprite.SetX(progress.x + Math.Int(travel * eased));
+    }
+}
+
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# ---------------------------------------------------------------------------
+# LUKS Disk Encryption & Question Dialog
+# ---------------------------------------------------------------------------
+
+fun dialog_setup()
+{
+    local.entry;
+    local.lock;
+    local.prompt;
+    local.question_text;
+
+    entry.w = Math.Int(320 * ui.scale);
+    entry.h = Math.Int(42 * ui.scale);
+    entry.image = Image("entry.png").Scale(entry.w, entry.h);
+    entry.sprite = Sprite(entry.image);
+
+    lock.size = Math.Int(22 * ui.scale);
+    lock.image = Image("lock.png").Scale(lock.size, lock.size);
+    lock.sprite = Sprite(lock.image);
+
+    prompt.sprite = Sprite();
+    question_text.sprite = Sprite();
+
+    entry.x = screen.x + Math.Int((screen.w - entry.w) / 2);
+    entry.y = logo.y + logo.size + Math.Int(logo.size * 0.34);
+    entry.z = 100;
+    entry.sprite.SetPosition(entry.x, entry.y, entry.z);
+
+    lock.pad = Math.Int(12 * ui.scale);
+    lock.x = entry.x + lock.pad;
+    lock.y = entry.y + Math.Int((entry.h - lock.size) / 2);
+    lock.sprite.SetPosition(lock.x, lock.y, entry.z + 1);
+
+    prompt.sprite.SetPosition(entry.x, entry.y - Math.Int(26 * ui.scale), entry.z + 1);
+    question_text.sprite.SetPosition(
+        lock.x + lock.size + Math.Int(12 * ui.scale),
+        entry.y + Math.Int(entry.h * 0.28),
+        entry.z + 2
+    );
+
+    bullet_size = clamp(Math.Int(10 * ui.scale), 8, 14);
+    bullet_gap = clamp(Math.Int(15 * ui.scale), 12, 22);
+    bullets_start_x = lock.x + lock.size + Math.Int(14 * ui.scale);
+    bullets_usable_w = (entry.x + entry.w - Math.Int(14 * ui.scale)) - bullets_start_x;
+    max_bullets = Math.Int(bullets_usable_w / bullet_gap);
+    if (max_bullets < 8)
+        max_bullets = 8;
+
+    global.dialog.entry = entry;
+    global.dialog.lock = lock;
+    global.dialog.prompt = prompt;
+    global.dialog.question_text = question_text;
+    global.dialog.bullet_image = Image("bullet.png").Scale(bullet_size, bullet_size);
+    global.dialog.bullet_size = bullet_size;
+    global.dialog.bullet_gap = bullet_gap;
+    global.dialog.bullets_start_x = bullets_start_x;
+    global.dialog.max_bullets = max_bullets;
+}
+
+fun dialog_set_prompt(text)
+{
+    label = text;
+    if (!label || label == "")
+        label = "Unlock disk";
+    img = Image.Text(label, 0.72, 0.87, 0.92, 0.92);
+    px = screen.x + Math.Int((screen.w - img.GetWidth()) / 2);
+    py = global.dialog.entry.y - img.GetHeight() - Math.Int(10 * ui.scale);
+    global.dialog.prompt.sprite.SetImage(img);
+    global.dialog.prompt.sprite.SetPosition(px, py, global.dialog.entry.z + 1);
+}
+
+fun dialog_opacity(opacity)
+{
+    if (!global.dialog)
+        return;
+    global.dialog.entry.sprite.SetOpacity(opacity);
+    global.dialog.lock.sprite.SetOpacity(opacity);
+    global.dialog.prompt.sprite.SetOpacity(opacity);
+    global.dialog.question_text.sprite.SetOpacity(opacity);
+    for (index = 0; global.dialog.bullets[index]; index++)
+        global.dialog.bullets[index].sprite.SetOpacity(opacity);
+}
+
+fun display_normal_callback()
+{
+    global.status = "normal";
+    if (global.dialog)
+        dialog_opacity(0);
+    set_progress_visibility(1);
+}
+
+fun display_password_callback(prompt, bullets)
+{
+    global.status = "password";
+    set_progress_visibility(0);
+    if (!global.dialog)
+        dialog_setup();
+
+    dialog_set_prompt(prompt);
+    global.dialog.entry.sprite.SetOpacity(1);
+    global.dialog.lock.sprite.SetOpacity(1);
+    global.dialog.prompt.sprite.SetOpacity(1);
+    global.dialog.question_text.sprite.SetOpacity(0);
+
+    visible_bullets = bullets;
+    if (visible_bullets > global.dialog.max_bullets)
+        visible_bullets = global.dialog.max_bullets;
+
+    for (index = 0; global.dialog.bullets[index] || index < visible_bullets; index++)
+    {
+        if (!global.dialog.bullets[index])
+        {
+            global.dialog.bullets[index].sprite = Sprite(global.dialog.bullet_image);
+            bx = global.dialog.bullets_start_x + index * global.dialog.bullet_gap;
+            by = global.dialog.entry.y + Math.Int((global.dialog.entry.h - global.dialog.bullet_size) / 2);
+            global.dialog.bullets[index].sprite.SetPosition(bx, by, global.dialog.entry.z + 2);
+        }
+        if (index < visible_bullets)
+            global.dialog.bullets[index].sprite.SetOpacity(1);
+        else
+            global.dialog.bullets[index].sprite.SetOpacity(0);
+    }
+}
+
+fun display_question_callback(prompt, entry_text)
+{
+    global.status = "question";
+    set_progress_visibility(0);
+    if (!global.dialog)
+        dialog_setup();
+
+    dialog_set_prompt(prompt);
+    global.dialog.entry.sprite.SetOpacity(1);
+    global.dialog.lock.sprite.SetOpacity(0);
+    global.dialog.prompt.sprite.SetOpacity(1);
+    for (index = 0; global.dialog.bullets[index]; index++)
+        global.dialog.bullets[index].sprite.SetOpacity(0);
+
+    if (entry_text && entry_text != "")
+    {
+        text_img = Image.Text(entry_text, 0.88, 0.95, 0.97, 0.95);
+        tx = global.dialog.entry.x + Math.Int(14 * ui.scale);
+        ty = global.dialog.entry.y + Math.Int((global.dialog.entry.h - text_img.GetHeight()) / 2);
+        global.dialog.question_text.sprite.SetImage(text_img);
+        global.dialog.question_text.sprite.SetPosition(tx, ty, global.dialog.entry.z + 2);
+        global.dialog.question_text.sprite.SetOpacity(1);
+    }
+    else
+    {
+        global.dialog.question_text.sprite.SetOpacity(0);
+    }
+}
+
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+Plymouth.SetDisplayQuestionFunction(display_question_callback);
+
+# ---------------------------------------------------------------------------
+# Status Messages & Non-Blocking Progress / Immediate Quit Handoff
+# ---------------------------------------------------------------------------
+
+fun display_message_callback(text)
+{
+    if (!text || text == "")
+    {
+        message.sprite.SetOpacity(0);
+        return;
+    }
+    msg_img = Image.Text(text, 0.56, 0.78, 0.85, 0.88);
+    mx = screen.x + Math.Int((screen.w - msg_img.GetWidth()) / 2);
+    if (global.status != "normal" && global.dialog)
+        my = global.dialog.entry.y + global.dialog.entry.h + Math.Int(16 * ui.scale);
+    else
+        my = progress.y + progress.track_h + Math.Int(20 * ui.scale);
+    message.sprite.SetImage(msg_img);
+    message.sprite.SetPosition(mx, my, 120);
+    message.sprite.SetOpacity(1);
+}
+
+fun hide_message_callback(text)
+{
+    message.sprite.SetOpacity(0);
+}
+
+Plymouth.SetDisplayMessageFunction(display_message_callback);
+Plymouth.SetHideMessageFunction(hide_message_callback);
+
+fun boot_progress_callback(duration, progress_fraction)
+{
+    # Intentionally non-blocking: progress pulse stays smooth without delaying boot.
+}
+
+Plymouth.SetBootProgressFunction(boot_progress_callback);
+
+fun quit_callback()
+{
+    # Immediate clean handoff to greetd on #000000 with zero artificial delay.
+    logo.sprite.SetOpacity(0);
+    set_progress_visibility(0);
+    if (global.dialog)
+        dialog_opacity(0);
+    message.sprite.SetOpacity(0);
+}
+
+Plymouth.SetQuitFunction(quit_callback);

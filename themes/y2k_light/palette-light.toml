@@ -1,0 +1,11 @@
+[styling.palette]
+bg = "#f0f7ff"
+surface = "#e2effa"
+elevated = "#cfe4f5"
+fg = "#0f2742"
+fg-muted = "#385d82"
+primary = "#0077b6"
+red = "#d9384f"
+yellow = "#b7791f"
+green = "#276749"
+blue = "#2b6cb0"

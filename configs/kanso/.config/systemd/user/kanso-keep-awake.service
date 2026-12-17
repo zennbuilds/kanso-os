@@ -1,0 +1,9 @@
+[Unit]
+Description=Keep desktop work awake
+PartOf=kanso-desktop-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/python %h/.local/share/kanso/source/scripts/keep_awake.py --hold
+TimeoutStopSec=5

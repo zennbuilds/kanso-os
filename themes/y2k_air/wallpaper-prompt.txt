@@ -1,0 +1,14 @@
+NIGHT — built-in image_gen, 2026-10-23
+Use case: stylized-concept
+Asset type: 4K desktop wallpaper, landscape 16:9, 3840x2160 if supported
+Primary request: original Y2K futurism abstract wallpaper with no living beings. A beautiful early-2000s digital-future aesthetic: polished liquid chrome elliptical orbital sculpture, translucent icy cyan acrylic arcs and tiny violet iridescent reflections, floating over a midnight navy-to-cobalt atmosphere. A delicate luminous horizon and soft reflected light suggest infinite virtual space. Sculptural, elegant, futuristic and tactile.
+Composition/framing: wide cinematic desktop composition, sculptural forms concentrated across the lower and right-center area, generous calm dark negative space in the upper third and left for desktop windows. Smooth broad forms, restrained detail, no visual clutter.
+Lighting/mood: cool luminous studio highlights, silver specular edges, soft cyan bloom and subtle violet refraction, high-end 3D render with clean gradients.
+Constraints: no people, no animals, no plants, no living beings of any kind; no faces, no humanoids, no creatures; no text, logos, symbols, watermarks or UI. No busy star field or dense grid. Output a finished wallpaper image, not a device mockup.
+
+DAY — built-in image_gen edit of the night image, 2026-10-23
+Use case: lighting-weather
+Asset type: desktop wallpaper day variant, 16:9 landscape. Please output native 3840x2160 4K resolution if available.
+Edit target: the supplied abstract Y2K chrome orbital wallpaper.
+Change only the lighting, sky/background atmosphere and reflected colors to a bright daylight version. Preserve the exact orbital sculpture, silhouettes, camera, placement and composition. Pearl-white and very pale icy blue sky, a soft luminous daylight horizon, polished silver chrome, transparent cyan acrylic and very subtle lavender iridescence. Calm negative space across upper third and left. Read as the same scene in daytime, clean high-end early-2000s futuristic 3D render. No sun disk needed.
+Constraints: no living beings, people, animals, plants, faces or creatures. No text, logos, watermark or UI. Preserve the original scene geometry. Finished wallpaper only.

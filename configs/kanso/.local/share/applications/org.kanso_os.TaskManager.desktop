@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Comment=Inspect CPU, memory, disk, network performance, processes, and user services
+Exec=kanso-task-manager
+Icon=utilities-system-monitor-symbolic
+Terminal=false
+Categories=System;Monitor;GTK;
+Keywords=processes;performance;cpu;memory;disk;network;services;activity;
+StartupNotify=true
+StartupWMClass=org.kanso_os.TaskManager

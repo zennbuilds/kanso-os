@@ -1,0 +1,14 @@
+[styling]
+rounding = "md"
+
+[styling.palette]
+bg = "#152031"
+surface = "#25344a"
+elevated = "#40516b"
+fg = "#f4f8ff"
+fg-muted = "#b7c8df"
+primary = "#91caff"
+red = "#f43f5e"
+yellow = "#fbbf24"
+green = "#34d399"
+blue = "#91caff"

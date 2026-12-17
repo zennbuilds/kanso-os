@@ -1,0 +1,37 @@
+Cloud Scroll — original Cloud Ink pair
+=======================================
+
+For current delivery hashes see ../../assets/wallpapers/quality.csv.
+The export methods and delivery hashes below describe earlier versions.
+
+Created 2026-11-27 with the built-in OpenAI ImageGen tool in Codex.
+The daylight master was generated from text. The dark master was an edit of
+the daylight master. No other images were supplied to either call. The tool
+did not report a model version or seed.
+
+The artwork draws on xiangyun motifs described by the Asian Art Museum.
+Reference: https://searchcollection.asianart.org/objects/3485/brush-washer
+
+Both masters are 1672 × 941 RGB PNGs. Each was resized to cover 3840 × 2160
+using ImageMagick Lanczos, center-trimmed to exact 16:9, and exported as a
+24-bit RGB PNG. This 4K delivery size is an upscale of the generated masters.
+
+Export command:
+  magick MASTER -filter Lanczos -resize '3840x2160^' -gravity center -extent 3840x2160 -strip PNG24:OUTPUT
+
+Daylight generation prompt
+--------------------------
+
+Use case: illustration-story. Asset: original computer desktop wallpaper, daylight, wide true 16:9 landscape composition intended for 3840 x 2160 delivery. Create a sophisticated contemporary graphic-novel illustration inspired by Chinese xiangyun auspicious cloud motifs, specifically ruyi-shaped cloud heads with three flowing lobes, recessed comma curls and long, tapered scroll tails. Make the cloud silhouette unmistakably stylized: beautifully controlled ink contours with deliberate line-weight variation, nested contour strokes, and flat cel-shaded bands of color with sparing fine paper tooth. Evoke an artist's limited-ink silkscreen and exquisite contemporary comic background, with precise curves and a restrained editorial color palette. Build one sweeping composition: a broad bank of huge sculptural outlined cloud scrolls enters from the lower right, layers inward across the bottom, and curls upwards on the right third. Two small floating outlined cloud motifs echo it in the middle distance. Keep the upper 15% of the frame and most of the upper-left half spacious and nearly unmarked for a desktop bar and icons. The large left-side sky should feel intentional and expansive, very pale warm rice-paper ivory, slightly peach at the lower light source, not a busy texture. The main clouds are celadon, softly muted blue teal, warm ivory and a small amount of muted persimmon on the inner curves; the actual line-work is rich deep blue-green ink. Fine warm or cool color shifts neatly inside shapes, with no luminous rims. Make the result beautiful at normal desktop scale, with large confidently composed shapes and crisp details at full size. Cloud scrolls and sky only. Full bleed, edge-to-edge; no title, words, lettering, stamp, characters, figures, architecture, objects, frame, watermark, logo, stars, photoreal 3D volume, artificial glows, or dense repeating grid. Highest available landscape output; preserve a true 16:9 safe composition.
+
+Night edit prompt
+-----------------
+
+Use case: lighting-weather. Asset: the matching NIGHT computer desktop wallpaper for the supplied daylight illustration, true wide 16:9 composition for eventual 3840 x 2160 delivery. Input image 1 is the sole edit target. Keep its entire composition and framing locked: exactly the same large right-hand three-lobed Chinese xiangyun cloud head, its exact curled cloud contours, the ribbon-shaped layers sweeping across the lower edge, both small drifting cloud motifs with their positions, scales and tails, and the generous open sky above and left. Keep the graphic-novel line work and softly printed paper surface. Change only the palette and the sense of time to a beautiful still midnight. The empty sky changes to near-black ink blue-green (#101d25) with a very restrained rise toward deep muted petrol (#172c35) near the lower right. Subtly varied flat ink layers on the cloud shapes should read in handsome blue spruce, muted celadon, slate teal and muted moss; turn the light contour bands into selective warm subdued parchment or moon-silver sage where they trace a scallop, and keep the warm bands a small amount of muted copper-coral. Preserve black-teal primary contour strokes; add crisp separation via flat color steps and narrow pigment lines, not light effects. The clouds should sit at a comfortable readable middle value, darker overall than the source with deliberate fine pale details, and the empty upper 15% should stay consistently quiet and dark for a desktop bar. Keep all the same cloud silhouettes and margins, not a new image composition. No moon, sun, stars, haze, white glow, glow streaks, sparkles, characters, lettering, stamps, logos, border, or extra imagery. Highest available 16:9 landscape output.
+
+SHA-256 checksums
+-----------------
+7403691638b1b5b3339533090cef84f7924be5b46ccb8150e3feb771f393313f  day master
+48bb6b8289ef66439f991ab7b169ccc620b0d60062e80eea3864cfc8eef2907a  night master
+57612ebefda035b6770191a668391fdea9700c1b167dbe19d44f3f2c6d020ef6  wallpapers/cloud-scroll-light.png
+fe7f8c766d8e6b4125f1782866fde6ed4a4abf86e95392e25e8f90374f0e0210  wallpapers/cloud-scroll-dark.png

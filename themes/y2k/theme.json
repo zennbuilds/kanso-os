@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "y2k",
+  "name": "Y2K Max",
+  "source": {
+    "author": "Original desktop theme, created with Codex",
+    "license": "Original generated artwork; distribution licensing remains undecided with the project",
+    "wallpaper": "Built-in image_gen, 2026-10-23. Night original; day is a lighting edit of the same scene. No living beings. Prompts in wallpaper-prompt.txt."
+  },
+  "palettes": {
+    "dark": {
+      "bg": "#06192f",
+      "surface": "#103a59",
+      "elevated": "#1a4a66",
+      "fg": "#f0fcff",
+      "fg-muted": "#bedce8",
+      "primary": "#71e9ff",
+      "red": "#ff9eaf",
+      "yellow": "#f4d58d",
+      "green": "#8ce4c9",
+      "blue": "#66b4ff"
+    },
+    "light": {
+      "bg": "#edf9ff",
+      "surface": "#dbf1fc",
+      "elevated": "#c4e1f2",
+      "fg": "#10394e",
+      "fg-muted": "#34576b",
+      "primary": "#00648b",
+      "red": "#a6264c",
+      "yellow": "#795500",
+      "green": "#14654f",
+      "blue": "#126eaa"
+    }
+  },
+  "typography": {
+    "body": "Exo 2",
+    "display": "Audiowide",
+    "bar": "Audiowide Italic 10"
+  }
+}

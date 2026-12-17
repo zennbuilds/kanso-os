@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "repository": "private companion repository, working directory label hyprland-material",
+  "revision": "26a25b8d63a00e492f9767fed786b66dde64dd7e",
+  "remote": null,
+  "files": {
+    "README.md": "0f5d4685f0b091bc4b96ec616c7bf673d72f4cefee89fe293edc4db3d90106e0",
+    "SCOPE.md": "4e0285e26671e8575a682d7c3536e1f6ab123c3185e664ba205026f768b53f33",
+    "VALIDATION.md": "54ab06ce5f49cabbe0f7b528ab2830d1b9d527e9abec26f209ec85376a363051",
+    "compatibility.hpp": "ad424c8fa336cafaa1826cc22187a8327637f89969df61976129408737f485f6",
+    "demo.c": "34fec3584e325a44d5d0361478268c8e416fca92224d6cac9e41830fec835dc9",
+    "descriptor.hpp": "b6bddc4bbb6aed5d6a6bc09c06bfe97c0915c76640bfc08ad3ed9832c4ccf3d6",
+    "protocol/native-material-v1.xml": "e54b056cd2df3fcc094ed7fd87759a56f71e148bc9e7399f86805b1f204cce3d",
+    "tests/descriptor.cpp": "b91f2c6c6caf0714dccd308a609bf3858b5a017abe5bb1db360c1e18dc6218ca",
+    "tests/protocol.c": "ca2d93d8fb67e9d02909e201f07a727fcdf7ae30a2e10d5a8abbbf2868b4ef60",
+    "glass.hpp": "41176d82705141b86a0bf2b3f933e30887a37e8db5afe174eeb5ebdb254d687b",
+    "gtk-client.c": "74e789d9281c3272247110229a675e4d726d6395c48612f86a7f1437e1e75071",
+    "contrast.hpp": "06e44031fa011bc4e29dc7073afb9a3a3166f871fb5495d62ad879947931c2d3",
+    "tests/gtk_closing.py": "57297960d826f38e46f50d4293443b5380c596eb93076769dbd9329d07dc7301",
+    "layer-motion.hpp": "1db4f50e5f3880e512118bdf7e2a247c6f60b7a39326a3d652c2bd75334c1bfe",
+    "motion.hpp": "2c5d16e54c7602225aebf6864acaa1a166632c8f1bc9fc360f95e9fa1381e834",
+    "tests/gtk_motion.py": "dc3667bdc6570561e5796a667268d4cc00caa9feb341e618ea7b705140b2f360",
+    "damage.hpp": "4940ae34b8eb0c2eb9d4e63c37fa56669e75242d3ed47319b24ba29e7861b135",
+    "tests/damage.cpp": "e6038c58d79b0fab56e506dde822b70a300c1b2fa9049a842e5e9c9cac468262"
+  },
+  "adaptations": {
+    "Makefile": {
+      "upstream_sha256": "f2d60b798b8889cedb0ea979e8f4849309d1b6f3c76474c6c654eaddeb44932a",
+      "desktop_sha256": "bb291374445b1c211bc3cd45e37b36e256baf424fa7868b0f55f4df087f24297",
+      "reason": "Desktop strict runner owns the Python lifecycle tests; native targets and descriptor/damage/compiler checks are identical."
+    },
+    "tests/test_control.py": {
+      "upstream_sha256": "235ad3a64c9fefb73e5387c0b5470a43ae4429a17c1a1c0fe8c043b4420ae302",
+      "desktop_path": "tests/test_native_material.py",
+      "desktop_sha256": "dfe34726397221b9d4c29e3a11b165a617bc1a3e810db9663ed927b00a73f5a6",
+      "reason": "Desktop changes the control.py import path and adds nine receipt/explicit-opt-in/session-following tests for its own Python GTK adapter. The nine lifecycle tests are shared."
+    },
+    "control.py": {
+      "upstream_sha256": "c01270208f4806e5813fb080e454a51801a107e75579c9f49acf6585526d25cd",
+      "desktop_sha256": "1dea707f97874b36dfe5571c54fd4cd638e27bf0f0d90f558a6da94c348313fc",
+      "reason": "Preserve artifacts on unknown renderer state and use configuration-independent retirement when advertised."
+    },
+    "plugin.cpp": {
+      "upstream_sha256": "466790adc5c3b0502c4e7de0bdc1b83c67d585632d742c142784fc29dd89fbe2",
+      "desktop_sha256": "2eb6dd9fb2a4d000cfe04fc88c8d4a7b5960bb45b1777f8380225ba3d113b5f4",
+      "reason": "Expose existing retirement through a HyprCtl IPC command so Lua sessions can drain clients before unloading."
+    }
+  },
+  "update": "Update the companion privately, run standalone and desktop/native checks, copy the listed files, adapt the two integration paths and refresh this receipt. No network fetch or startup action is implicit."
+}

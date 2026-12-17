@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily encrypted laptop backup
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=30min
+Unit=kanso-restic-backup.service
+
+[Install]
+WantedBy=timers.target

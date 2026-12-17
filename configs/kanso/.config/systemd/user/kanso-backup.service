@@ -1,0 +1,11 @@
+[Unit]
+Description=Automated user backup service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+ExecStart=/usr/bin/python %h/.local/share/kanso/source/scripts/backup_service.py run --scheduled

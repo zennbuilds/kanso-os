@@ -1,0 +1,6 @@
+/* Suppress GTK's scroll-edge indicators in the shell's own CSS providers. */
+scrolledwindow > overshoot, scrolledwindow > undershoot {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+}

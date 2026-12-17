@@ -1,0 +1,30 @@
+# Volatile caches and downloads
+/home/*/.cache
+/home/*/Downloads
+/home/*/.local/share/Trash
+/home/*/.local/share/Steam
+
+# Runtime/tool caches, not Codex conversation data
+**/.cache/codex-runtimes/**
+**/.cache/ms-playwright/**
+**/.cache/uv/**
+**/.local-state/**
+
+# Rebuildable project output
+**/node_modules/**
+**/.venv/**
+**/venv/**
+**/target/**
+**/dist/**
+**/build/**
+**/.gradle/**
+**/.next/**
+**/__pycache__/**
+**/*.pyc
+
+# Virtual machines and large disk images
+**/VM/**
+**/*.qcow2
+**/*.vdi
+**/*.vmdk
+**/*.iso

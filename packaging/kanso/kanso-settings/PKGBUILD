@@ -1,0 +1,278 @@
+# Maintainer: Kanso OS <packaging@kanso-os.org>
+# Kanso OS Settings app, desktop backend, root helpers, and org.kanso_os.* Polkit policy.
+
+pkgname=kanso-settings
+pkgver=0.1.0
+pkgrel=3
+pkgdesc='Kanso OS Settings application, desktop backend, system helpers, and Polkit rules'
+arch=('any')
+url='https://github.com/zennbuilds/kanso-os'
+license=('MIT')
+depends=(
+  'gtk4'
+  'gtk4-layer-shell'
+  'kanso-release'
+  'kanso-shell'
+  'kanso-themes'
+  'libadwaita'
+  'polkit'
+  'python'
+  'python-cairo'
+  'python-gobject'
+  'python-pillow'
+)
+source=(
+  'org.kanso_os.policy'
+  '50-kanso-os.rules'
+)
+sha256sums=(
+  'ae1616c3d7c5454923c705a8453747ae088dffaa7cb2cea9f37ad4d1752161a1'
+  'd3b5b42330d231132296d3c38a92cb9e0409e42c5637ae420e8bce97ba44f488'
+)
+
+_kanso_src() {
+  if [[ -n "${KANSO_SRC_ROOT:-}" && -d "${KANSO_SRC_ROOT}" ]]; then
+    printf '%s\n' "${KANSO_SRC_ROOT}"
+  elif [[ -d "${srcdir}/kanso-src" ]]; then
+    printf '%s\n' "${srcdir}/kanso-src"
+  else
+    printf '%s\n' "${startdir}/../../.."
+  fi
+}
+
+package() {
+  local src
+  src="$(_kanso_src)"
+  install -Dm644 "${src}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+
+  # 1. Runtime Python and shell scripts (strictly allowlisted; excludes dev/CI/VM/test runners).
+  install -dm755 "${pkgdir}/usr/lib/kanso/scripts"
+  local _excluded_scripts=(
+    'bootstrap_state.sh'
+    'check_install.sh'
+    'desktop_branch.py'
+    'hibernate_debug.py'
+    'install_hyprshell_alpha.sh'
+    'render_plymouth_assets.py'
+    'run_tests.py'
+    'source_snapshot.py'
+  )
+  local script base skip excl
+  for script in "${src}/scripts"/*.py "${src}/scripts"/*.sh; do
+    [[ -f "${script}" ]] || continue
+    base="$(basename "${script}")"
+    skip=0
+    for excl in "${_excluded_scripts[@]}"; do
+      if [[ "${base}" == "${excl}" ]]; then
+        skip=1
+        break
+      fi
+    done
+    (( skip == 0 )) || continue
+    if [[ -x "${script}" ]]; then
+      install -Dm755 "${script}" "${pkgdir}/usr/lib/kanso/scripts/${base}"
+    else
+      install -Dm644 "${script}" "${pkgdir}/usr/lib/kanso/scripts/${base}"
+    fi
+  done
+
+  # 2. Privileged root helpers (installed under /usr/lib/kanso/libexec).
+  install -dm755 "${pkgdir}/usr/lib/kanso/libexec"
+  local helper
+  for helper in "${src}/scripts/system"/*.sh "${src}/scripts/system"/*.py; do
+    [[ -f "${helper}" ]] || continue
+    install -Dm755 "${helper}" "${pkgdir}/usr/lib/kanso/libexec/$(basename "${helper}")"
+  done
+  install -Dm755 "${src}/scripts/system/kanso_pkg_helper.py" \
+    "${pkgdir}/usr/lib/kanso/libexec/kanso_pkg_helper.py"
+
+  # 3. Default settings schemas, TuneD profiles & runtime manifests (never package developer user preferences).
+  if [[ -f "${src}/VERSION" ]]; then
+    install -Dm644 "${src}/VERSION" "${pkgdir}/usr/share/kanso/VERSION"
+  fi
+  install -Dm644 "${src}/settings/defaults.json" \
+    "${pkgdir}/usr/share/kanso/settings/defaults.json"
+  install -Dm644 "${src}/settings/shortcuts-defaults.json" \
+    "${pkgdir}/usr/share/kanso/settings/shortcuts-defaults.json"
+  install -Dm644 "${src}/catalog/kanso-catalog.json" \
+    "${pkgdir}/usr/share/kanso/catalog/kanso-catalog.json"
+  if [[ -d "${src}/agent-skills/kanso-os" ]]; then
+    install -dm755 "${pkgdir}/usr/share/kanso/agent-skills"
+    cp -a "${src}/agent-skills/kanso-os" "${pkgdir}/usr/share/kanso/agent-skills/"
+  fi
+  if [[ -f "${src}/system/tuned/ppd.conf" ]]; then
+    install -Dm644 "${src}/system/tuned/ppd.conf" \
+      "${pkgdir}/usr/share/kanso/tuned/ppd.conf"
+  fi
+  local tuned_prof tuned_name
+  for tuned_prof in "${src}/system/tuned/profiles"/*/tuned.conf; do
+    [[ -f "${tuned_prof}" ]] || continue
+    tuned_name="$(basename "$(dirname "${tuned_prof}")")"
+    install -Dm644 "${tuned_prof}" \
+      "${pkgdir}/usr/lib/tuned/profiles/${tuned_name}/tuned.conf"
+    install -Dm644 "${tuned_prof}" \
+      "${pkgdir}/usr/share/kanso/tuned/profiles/${tuned_name}/tuned.conf"
+  done
+
+  local store_icon
+  for store_icon in "${src}/assets/store/icons"/*.svg; do
+    [[ -f "${store_icon}" ]] || continue
+    install -Dm644 "${store_icon}" \
+      "${pkgdir}/usr/share/kanso/assets/store/icons/$(basename "${store_icon}")"
+  done
+
+  local manifest
+  for manifest in openclaw.json kokoro.json phonon.json cua-driver.json; do
+    if [[ -f "${src}/packages/${manifest}" ]]; then
+      install -Dm644 "${src}/packages/${manifest}" \
+        "${pkgdir}/usr/share/kanso/manifests/${manifest}"
+    fi
+  done
+
+  # 4. Systemd user units (excluding kanso-shell.service, owned by kanso-shell).
+  # Rewrite Stow dev paths (%h/.local/share/kanso/source/scripts/) to packaged /usr/lib/kanso/scripts/.
+  install -dm755 "${pkgdir}/usr/lib/systemd/user"
+  local unit unit_name
+  for unit in "${src}/configs/kanso/.config/systemd/user"/kanso-*.service \
+              "${src}/configs/kanso/.config/systemd/user"/kanso-*.timer \
+              "${src}/configs/kanso/.config/systemd/user"/kanso-*.target; do
+    [[ -f "${unit}" ]] || continue
+    unit_name="$(basename "${unit}")"
+    [[ "${unit_name}" == 'kanso-shell.service' ]] && continue
+    sed 's|%h/\.local/share/kanso/source/scripts/|/usr/lib/kanso/scripts/|g' "${unit}" \
+      | sed 's|%h/\.local/bin/|/usr/bin/|g' \
+      | sed 's|^ExecStart=python |ExecStart=/usr/bin/python |' \
+      > "${pkgdir}/usr/lib/systemd/user/${unit_name}"
+    chmod 644 "${pkgdir}/usr/lib/systemd/user/${unit_name}"
+  done
+
+  # 5. CLI launchers in /usr/bin.
+  install -Dm755 /dev/stdin "${pkgdir}/usr/bin/kanso-settings" <<'WRAPPER'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+exec /usr/lib/kanso/scripts/desktop_menu.sh "$@"
+WRAPPER
+
+  install -Dm755 /dev/stdin "${pkgdir}/usr/bin/kanso-task-manager" <<'WRAPPER'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+exec /usr/lib/kanso/scripts/task_manager.sh "$@"
+WRAPPER
+
+  install -Dm755 /dev/stdin "${pkgdir}/usr/bin/kanso-openclaw" <<'WRAPPER'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+exec /usr/bin/python /usr/lib/kanso/scripts/openclaw_runtime.py "$@"
+WRAPPER
+
+  install -Dm755 /dev/stdin "${pkgdir}/usr/bin/kanso-openclaw-ui" <<'WRAPPER'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+exec /usr/bin/python /usr/lib/kanso/scripts/openclaw_app.py "$@"
+WRAPPER
+
+  install -Dm755 /dev/stdin "${pkgdir}/usr/bin/kanso-cua" <<'WRAPPER'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+exec /usr/bin/python /usr/lib/kanso/scripts/cua_access.py "$@"
+WRAPPER
+
+  install -Dm755 /dev/stdin "${pkgdir}/usr/bin/kanso" <<'WRAPPER'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+exec /usr/bin/python /usr/lib/kanso/scripts/kanso_cli.py "$@"
+WRAPPER
+
+  install -Dm755 /dev/stdin "${pkgdir}/usr/bin/kanso-store" <<'WRAPPER'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+exec /usr/bin/python /usr/lib/kanso/scripts/kanso_store.py "$@"
+WRAPPER
+
+  install -Dm755 /dev/stdin "${pkgdir}/usr/bin/kanso-welcome" <<'WRAPPER'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+exec /usr/bin/python /usr/lib/kanso/scripts/kanso_welcome.py "$@"
+WRAPPER
+
+  # 6. Desktop entries under neutral org.kanso_os.* namespace (plus OpenClaw Control UI).
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/org.kanso_os.Welcome.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Welcome to Kanso OS
+Comment=First-run setup: keyboard, display, Wi-Fi, theme, and essential shortcuts
+Icon=kanso
+Exec=/usr/bin/kanso-welcome
+Terminal=false
+Categories=System;Settings;
+Keywords=welcome;onboarding;tour;setup;kanso;first run;getting started;
+StartupNotify=true
+StartupWMClass=org.kanso_os.Welcome
+DESKTOP
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/org.kanso_os.Store.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Kanso Store
+Comment=Curated apps, agent harnesses, local AI models, and system updates for Kanso OS
+Exec=/usr/bin/kanso-store
+Icon=kanso
+Terminal=false
+Categories=System;PackageManager;
+Keywords=store;apps;packages;ai;models;whisper;kokoro;ollama;agents;updates;kanso;
+StartupNotify=true
+StartupWMClass=org.kanso_os.Store
+DESKTOP
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/org.kanso_os.Settings.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Kanso Settings
+Comment=Configure Kanso OS appearance, displays, audio, power, and backups
+Exec=/usr/bin/kanso-settings
+Icon=kanso
+Categories=Settings;DesktopSettings;System;
+StartupWMClass=org.kanso_os.Settings
+DESKTOP
+
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/org.kanso_os.Backup.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Kanso Backup
+Comment=Encrypted local and cloud backup snapshots for Kanso OS
+Exec=/usr/bin/kanso-settings --page backup
+Icon=org.kanso_os.Backup
+Categories=System;Utility;
+StartupWMClass=org.kanso_os.Backup
+DESKTOP
+
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/org.kanso_os.TaskManager.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Kanso Task Manager
+Comment=Monitor processes, CPU, memory, and power usage on Kanso OS
+Exec=/usr/bin/kanso-task-manager
+Icon=utilities-system-monitor
+Categories=System;Monitor;
+StartupWMClass=org.kanso_os.TaskManager
+DESKTOP
+
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/ai.openclaw.Desktop.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=OpenClaw Control UI
+Comment=Manage local OpenClaw personal companion sessions on Kanso OS
+Exec=/usr/bin/kanso-openclaw-ui
+Icon=ai.openclaw.Desktop
+Categories=Utility;Network;
+StartupWMClass=ai.openclaw.Desktop
+DESKTOP
+
+  chmod -R u+rwX,go+rX,go-w "${pkgdir}"
+
+  # 7. Polkit policy actions and wheel rules (org.kanso_os.*).
+  install -Dm644 "${srcdir}/org.kanso_os.policy" \
+    "${pkgdir}/usr/share/polkit-1/actions/org.kanso_os.policy"
+  install -Dm640 -g polkitd "${srcdir}/50-kanso-os.rules" \
+    "${pkgdir}/usr/share/polkit-1/rules.d/50-kanso-os.rules" 2>/dev/null || \
+    install -Dm644 "${srcdir}/50-kanso-os.rules" \
+      "${pkgdir}/usr/share/polkit-1/rules.d/50-kanso-os.rules"
+}

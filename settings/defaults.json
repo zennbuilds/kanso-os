@@ -1,0 +1,252 @@
+{
+  "schema_version": 30,
+  "hyprland": {
+    "input:kb_layout": "de",
+    "input:repeat_delay": "250",
+    "input:repeat_rate": "25",
+    "input:sensitivity": "0.5",
+    "input:accel_profile": "flat",
+    "input:touchpad:natural_scroll": "true",
+    "input:touchpad:tap-to-click": "true",
+    "input:touchpad:disable_while_typing": "true",
+    "input:touchpad:scroll_factor": "0.8",
+    "animations:enabled": "true",
+    "input:left_handed": "false"
+  },
+  "monitors": {},
+  "switcher": {
+    "layout": "grid"
+  },
+  "clipboard": {
+    "persist_history": false,
+    "max_entries": 100,
+    "max_memory_mb": 64,
+    "clear_on_lock": false,
+    "filter_secrets": true,
+    "auto_clear_secrets_s": 0,
+    "excluded_apps": [
+      "keepassxc",
+      "bitwarden",
+      "1password",
+      "enpass",
+      "ledger",
+      "trezor",
+      "electrum",
+      "exodus",
+      "feather",
+      "monero"
+    ]
+  },
+  "ambient_style": "desktop-clock",
+  "idle": {
+    "lock": 300,
+    "screen": 600,
+    "sleep": 1800,
+    "hibernate": 0,
+    "screensaver": 300
+  },
+  "appearance": {
+    "theme": "sea_glass",
+    "mode": "light",
+    "auto": false,
+    "distro_name": "Kanso OS",
+    "window_decorations": {
+      "rounded": null,
+      "radius": null,
+      "dim_inactive": false
+    },
+    "icon_style": {
+      "mode": "match_theme",
+      "tint_color": "#7aa8ff",
+      "shape": "auto"
+    }
+  },
+  "power_profile": "balanced",
+  "power": {
+    "ac_profile": "balanced",
+    "battery_profile": "power-saver",
+    "auto_profile": true,
+    "lower_refresh_profiles": [
+      "power-saver"
+    ],
+    "dim_on_battery": true,
+    "battery_idle": {
+      "screensaver": 300,
+      "lock": 300,
+      "screen": 300,
+      "sleep": 900,
+      "hibernate": 0
+    },
+    "hibernate_delay_min": 45
+  },
+  "thermal": {
+    "enabled": true,
+    "max_temp_c": 85,
+    "step_down_profile": true,
+    "disable_boost_on_overheat": true,
+    "restore_profile": true
+  },
+  "text_scale": 1.0,
+  "charging": {
+    "smart": true,
+    "limit": 100
+  },
+  "shell": {
+    "provider": "custom",
+    "style": "sea_glass",
+    "contour": true,
+    "modules": [],
+    "action_layout": null,
+    "launcher_icon": "theme",
+    "keep_awake_lid": false,
+    "launcher_custom_icon": "",
+    "battery_layout": "inside",
+    "layout": "pills",
+    "position": "top",
+    "corners": "rounded",
+    "shadow": true,
+    "margins": {
+      "top": 10,
+      "right": 12,
+      "bottom": 14,
+      "left": 12
+    },
+    "font": "theme",
+    "night_strength": 60,
+    "outline_width": 2,
+    "outline_strength": 55,
+    "translucent": true,
+    "transparency": 30,
+    "bar_transparency": 30,
+    "icon_size": 22,
+    "launcher_icon_size": 28,
+    "pill_padding": 7,
+    "pill_padding_h": 14,
+    "blur_size": 7,
+    "status_led": true,
+    "fine_tune": false,
+    "notification_duration": 4500,
+    "show_on_all_displays": true,
+    "visible_displays": null,
+    "display_positions": {}
+  },
+  "speech": {
+    "mode": "local",
+    "local_model": "small.en",
+    "language": "en",
+    "auto_paste": true,
+    "technical_mode": true,
+    "custom_vocabulary": "",
+    "api_provider": "groq",
+    "api_model": "whisper-large-v3-turbo",
+    "api_url": ""
+  },
+  "companion": {
+    "enabled": false,
+    "name": "Mochi",
+    "personality": "playful",
+    "hover": false,
+    "memory": true,
+    "context": false,
+    "show_usage": false,
+    "adaptive": true,
+    "spoken_replies": false,
+    "thinking_orb": "ribbon",
+    "avatar": "mochi"
+  },
+  "core_plugins": {
+    "companion": false,
+    "speech": true
+  },
+  "wallpaper": {
+    "enabled": false,
+    "path": "",
+    "pause_on_battery": true
+  },
+  "backup": {
+    "engine": "restic",
+    "provider": "",
+    "provider_type": "",
+    "remote_name": "",
+    "account_email": "",
+    "folder_name": "",
+    "snapshot_directory": "Full backup",
+    "full_scope": "home",
+    "atomic_paths": [],
+    "folders": [
+      {
+        "id": "documents",
+        "name": "Documents",
+        "xdg_key": "DOCUMENTS",
+        "cloud_name": "Documents",
+        "enabled": true,
+        "encrypt": false
+      },
+      {
+        "id": "pictures",
+        "name": "Pictures",
+        "xdg_key": "PICTURES",
+        "cloud_name": "Pictures",
+        "enabled": true,
+        "encrypt": false
+      },
+      {
+        "id": "desktop",
+        "name": "Desktop",
+        "xdg_key": "DESKTOP",
+        "cloud_name": "Desktop",
+        "enabled": true,
+        "encrypt": false
+      },
+      {
+        "id": "music",
+        "name": "Music",
+        "xdg_key": "MUSIC",
+        "cloud_name": "Music",
+        "enabled": true,
+        "encrypt": false
+      },
+      {
+        "id": "videos",
+        "name": "Videos",
+        "xdg_key": "VIDEOS",
+        "cloud_name": "Videos",
+        "enabled": true,
+        "encrypt": false
+      },
+      {
+        "id": "downloads",
+        "name": "Downloads",
+        "xdg_key": "DOWNLOAD",
+        "cloud_name": "Downloads",
+        "enabled": false,
+        "encrypt": false
+      },
+      {
+        "id": "config",
+        "name": "App settings",
+        "path": "~/.config",
+        "cloud_name": ".config",
+        "enabled": false,
+        "encrypt": false
+      },
+      {
+        "id": "ssh",
+        "name": "SSH keys",
+        "path": "~/.ssh",
+        "cloud_name": ".ssh",
+        "enabled": false,
+        "encrypt": true
+      }
+    ],
+    "smart_exclusions": true,
+    "custom_exclusions": [],
+    "archive_history": true,
+    "retention_days": 90,
+    "schedule": "daily",
+    "only_on_ac": true,
+    "encrypt_new_folders": false,
+    "encryption_enabled": false,
+    "configured": false
+  }
+}

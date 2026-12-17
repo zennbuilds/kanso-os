@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "name": "Shell feedback production renderer",
+  "duration": 5.8,
+  "expect_change": true,
+  "steps": [
+    {"at": 0.3, "label": "Show production shell feedback states", "command": "\"$HOME/.local/share/kanso/source/scripts/shell_feedback.sh\" --demo"}
+  ]
+}

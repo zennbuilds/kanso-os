@@ -1,0 +1,13 @@
+[Unit]
+Description=Desktop night light
+PartOf=kanso-desktop-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+StartLimitIntervalSec=30
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/hyprsunset --identity
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5

@@ -1,0 +1,55 @@
+/* Dedicated theme picker. The script supplies safe Pango markup rows and
+ * receives only a numeric index from Rofi. */
+@import "~/.config/rofi/config.rasi"
+
+configuration {
+    markup-rows:                true;
+    show-icons:                 false;
+    kb-accept-entry:            "Return";
+}
+
+window {
+    width:                       760px;
+    border-radius:               18px;
+}
+
+mainbox {
+    spacing:                     12px;
+    padding:                     22px;
+    children:                    [ "inputbar", "listview" ];
+}
+
+inputbar {
+    spacing:                     8px;
+    padding:                     11px 14px;
+    border-radius:               12px;
+}
+
+prompt {
+    padding:                     0px 8px 0px 2px;
+}
+
+listview {
+    lines:                       5;
+    columns:                     1;
+    cycle:                       false;
+    scrollbar:                   false;
+    spacing:                     6px;
+}
+
+element {
+    padding:                     11px 14px;
+    border-radius:               10px;
+    background-color:            transparent;
+}
+
+element selected {
+    background-color:            @accent-glow;
+    border:                      1px solid;
+    border-color:                @dark-purple;
+}
+
+element-text {
+    text-color:                  @fg-main;
+    vertical-align:              0.5;
+}

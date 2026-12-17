@@ -1,0 +1,32 @@
+# Pinned Arch Linux container for isolated, reproducible Kanso OS ISO builds.
+# Host system files and packages are never modified.
+ARG ARCH_BASE_IMAGE=archlinux:base-20260201.0.478921
+FROM ${ARCH_BASE_IMAGE}
+
+ENV LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    TERM=xterm-256color
+
+RUN pacman -Syu --noconfirm --needed \
+        arch-install-scripts \
+        archiso \
+        btrfs-progs \
+        ca-certificates \
+        curl \
+        dosfstools \
+        e2fsprogs \
+        efibootmgr \
+        jq \
+        limine \
+        mkinitcpio \
+        pacman-contrib \
+        python \
+        rsync \
+        squashfs-tools \
+        systemd-ukify \
+        util-linux \
+    && pacman -Scc --noconfirm \
+    && rm -rf /var/cache/pacman/pkg/*
+
+WORKDIR /workspace
+ENTRYPOINT ["/workspace/iso/builder/build-iso.sh", "--native"]

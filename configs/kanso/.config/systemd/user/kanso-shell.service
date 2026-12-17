@@ -1,0 +1,12 @@
+[Unit]
+Description=Desktop shell
+PartOf=kanso-desktop-session.target
+StartLimitIntervalSec=30
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=python %h/.local/share/kanso/source/scripts/shell_session.py
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5

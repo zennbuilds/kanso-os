@@ -1,0 +1,10 @@
+* {
+    bg-main:                     #1e1e2eCC;
+    bg-input:                    #31324480;
+    dark-purple:                 #cba6f7;
+    light-purple:                #ebdbff;
+    deep-purple:                 #653375;
+    accent-glow:                 #cba6f722;
+    fg-main:                     #cdd6f4;
+    fg-alt:                      #a6adc8;
+}

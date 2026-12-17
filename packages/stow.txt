@@ -1,0 +1,13 @@
+# Home-shaped GNU Stow packages used by Kanso OS development checkouts and kanso-defaults.
+# Keep optional references such as Dunst and local Sunsetr outside this list.
+zsh
+hypr
+kanso
+kitty
+rofi
+fastfetch
+helix
+kanshi
+nvim
+clang
+restic

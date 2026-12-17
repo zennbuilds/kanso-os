@@ -1,0 +1,286 @@
+{
+  "ae5748e4cf49d2ef": [
+    "SUPER",
+    "RETURN"
+  ],
+  "05cd12a97dddbfb8": [
+    "SUPER",
+    "Q"
+  ],
+  "1d792d68a3503aed": [
+    "SUPER",
+    "E"
+  ],
+  "bde08cf5b15b523b": [
+    "SUPER",
+    "V"
+  ],
+  "044d137eb4fd537d": [
+    "SUPER",
+    "comma"
+  ],
+  "145c7aa426e98494": [
+    "SUPER",
+    "P"
+  ],
+  "60f95c2f57edce40": [
+    "SUPER",
+    "L"
+  ],
+  "c02847d0dc2f576e": [
+    "SUPER",
+    "X"
+  ],
+  "42d77103afa759d1": [
+    "SUPER",
+    "W"
+  ],
+  "476eb83ee64d4a91": [
+    "SUPER",
+    "C"
+  ],
+  "592bcbab3aec0a8e": [
+    "ALT",
+    "F10"
+  ],
+  "5b476b3674682607": [
+    "SUPER",
+    "F"
+  ],
+  "3676c4f0b097e742": [
+    "SUPER",
+    "B"
+  ],
+  "057fba97b3df888d": [
+    "SUPER SHIFT",
+    "RETURN"
+  ],
+  "48d8df4e402ca405": [
+    "SUPER SHIFT",
+    "left"
+  ],
+  "f63a350bbd80b8bf": [
+    "SUPER SHIFT",
+    "right"
+  ],
+  "ca439de0c2976f24": [
+    "SUPER SHIFT",
+    "up"
+  ],
+  "31ec39cad399122b": [
+    "SUPER SHIFT",
+    "down"
+  ],
+  "9a4e1c2b8f7d3011": [
+    "SUPER CTRL",
+    "left"
+  ],
+  "9a4e1c2b8f7d3012": [
+    "SUPER CTRL",
+    "right"
+  ],
+  "9a4e1c2b8f7d3013": [
+    "SUPER CTRL",
+    "up"
+  ],
+  "9a4e1c2b8f7d3014": [
+    "SUPER CTRL",
+    "down"
+  ],
+  "7f605c9aa19c0d49": [
+    "",
+    "PRINT"
+  ],
+  "ebb4bfdf0f7ffa26": [
+    "SUPER",
+    "PRINT"
+  ],
+  "b8cd9fa347b5bc7b": [
+    "SHIFT",
+    "PRINT"
+  ],
+  "fa8d364a6f0f0fc4": [
+    "SUPER",
+    "SUPER_L"
+  ],
+  "895118e6d591901c": [
+    "SUPER",
+    "left"
+  ],
+  "e1ac451e2263f2ef": [
+    "SUPER",
+    "right"
+  ],
+  "3b5ae62f04f13693": [
+    "SUPER",
+    "up"
+  ],
+  "32a84e21504f27c2": [
+    "SUPER",
+    "down"
+  ],
+  "124238daa64914e1": [
+    "SUPER",
+    "1"
+  ],
+  "d94395a552bcfcc1": [
+    "SUPER",
+    "2"
+  ],
+  "54631d8bd12c670a": [
+    "SUPER",
+    "3"
+  ],
+  "d37bfe09ba384232": [
+    "SUPER",
+    "4"
+  ],
+  "5f737de19306456b": [
+    "SUPER",
+    "5"
+  ],
+  "248990e3f44cc473": [
+    "SUPER",
+    "6"
+  ],
+  "b174c6cc4d70fe16": [
+    "SUPER",
+    "7"
+  ],
+  "9178f7f142691bb2": [
+    "SUPER",
+    "8"
+  ],
+  "304b01b418d617ba": [
+    "SUPER",
+    "9"
+  ],
+  "7b6e453321e5f20a": [
+    "SUPER",
+    "0"
+  ],
+  "7f1767948304bedd": [
+    "SUPER SHIFT",
+    "1"
+  ],
+  "ea91d5b41ded98bd": [
+    "SUPER SHIFT",
+    "2"
+  ],
+  "1fdd748c4d679e6b": [
+    "SUPER SHIFT",
+    "3"
+  ],
+  "4e917946a691b328": [
+    "SUPER SHIFT",
+    "4"
+  ],
+  "e5d55f8a6fb1755d": [
+    "SUPER SHIFT",
+    "5"
+  ],
+  "4b314fc69d99c2bc": [
+    "SUPER SHIFT",
+    "6"
+  ],
+  "39e1a342976ec0e1": [
+    "SUPER SHIFT",
+    "7"
+  ],
+  "d3f978e60f398f86": [
+    "SUPER SHIFT",
+    "8"
+  ],
+  "f23dd88b659554f5": [
+    "SUPER SHIFT",
+    "9"
+  ],
+  "89bb5025a52cb594": [
+    "SUPER SHIFT",
+    "0"
+  ],
+  "4628eab5b8c34fcf": [
+    "SUPER",
+    "S"
+  ],
+  "2eb185d0712e61b3": [
+    "SUPER",
+    "mouse_down"
+  ],
+  "a99af08df29d1ab5": [
+    "SUPER",
+    "mouse_up"
+  ],
+  "e7927e835addaa83": [
+    "SUPER",
+    "mouse:272"
+  ],
+  "d5887bd54ea2b07e": [
+    "SUPER",
+    "mouse:273"
+  ],
+  "0d45c57588e1565c": [
+    "",
+    "XF86AudioRaiseVolume"
+  ],
+  "b22e950c8f07b8a0": [
+    "",
+    "XF86AudioLowerVolume"
+  ],
+  "f2f3040df1fddc77": [
+    "",
+    "XF86AudioMute"
+  ],
+  "870af941912d49c7": [
+    "",
+    "XF86AudioMicMute"
+  ],
+  "586b3521a35e19bc": [
+    "",
+    "XF86MonBrightnessUp"
+  ],
+  "6b4c46f6de89fb1a": [
+    "",
+    "XF86MonBrightnessDown"
+  ],
+  "dafee3ce2bc56fd0": [
+    "SUPER",
+    "F12"
+  ],
+  "024dd6098c06d485": [
+    "",
+    "XF86AudioNext"
+  ],
+  "223b64e60cf81987": [
+    "",
+    "XF86AudioPause"
+  ],
+  "223b64e60cf81987-1": [
+    "",
+    "XF86AudioPlay"
+  ],
+  "082a8bf3b62409d2": [
+    "",
+    "XF86AudioPrev"
+  ],
+  "hyprshell-switch": [
+    "ALT",
+    "Tab"
+  ],
+  "789798f7866bcf30": [
+    "SUPER",
+    "SPACE"
+  ],
+  "2211b82a95c8f1c9": [
+    "SUPER SHIFT",
+    "SPACE"
+  ],
+  "e32c6a403dbf193e": [
+    "SUPER",
+    "J"
+  ],
+  "f4f04c1f9f0405f5": [
+    "SUPER SHIFT",
+    "J"
+  ]
+}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <rect x="2.5" y="6.5" width="16.5" height="11" rx="3" fill="none" stroke="{{LAYER_3}}" stroke-width="1.8"/>
+  <rect x="20" y="9.8" width="1.8" height="4.4" rx="0.9" fill="{{LAYER_2}}"/>
+  <rect x="4.5" y="9" width="2.2" height="6" rx="1" fill="{{LAYER_3}}"/>
+  <path d="M12.2 6.8 L8.8 12.4 H11.4 L10.6 17.2 L14.4 11.4 H11.8 Z" fill="{{ACCENT}}"/>
+</svg>

@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="native_material_v1">
+  <copyright>Original private experimental protocol. Distribution licence undecided.</copyright>
+  <interface name="native_material_manager_v1" version="4">
+    <description summary="experimental live backdrop descriptor">
+      No desktop pixels are returned to clients. Geometry uses wl_surface local
+      logical coordinates, independent of buffer scale. Version 1 only provides
+      an elementary diagnostic horizontal offset, not a finished glass material.
+      Ordinary clients use a readable opaque fallback until an active state
+      event. Owned clients may explicitly prepare transparent foreground after
+      supported glass capabilities, provided a bounded deadline restores their
+      readable fallback when rendering is not confirmed.
+      Capabilities can be revoked during renderer retirement. On zero supported
+      capabilities, clients restore fallback, destroy their material objects,
+      then destroy this manager. The server retains the request handlers while
+      those ordered releases drain. Direct forced plugin unload is separate.
+    </description>
+    <request name="destroy" type="destructor"/>
+    <request name="get_surface">
+      <arg name="id" type="new_id" interface="native_material_surface_v1"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+    </request>
+    <event name="capabilities">
+      <arg name="diagnostic_offset" type="uint"/>
+      <arg name="max_offset" type="uint"/>
+    </event>
+    <event name="glass_capabilities" since="2">
+      <arg name="supported" type="uint"/>
+      <arg name="max_lensing" type="uint"/>
+      <arg name="max_diffusion" type="uint"/>
+      <arg name="max_highlights" type="uint"/>
+    </event>
+    <event name="motion_capabilities" since="4">
+      <description summary="owned layer motion and matching input">
+        Supported is 0 or 1. The compositor can spring the native geometry of
+        whole-surface owned glass layers while mapping input to that geometry.
+        Retirement revokes this capability with the other capabilities.
+      </description>
+      <arg name="supported" type="uint"/>
+    </event>
+  </interface>
+  <interface name="native_material_surface_v1" version="4">
+    <description summary="one bounded region per owned surface">
+      set_region and clear replace pending state. The next wl_surface commit
+      latches this state. A strictly increasing serial identifies each update.
+      Only one descriptor is allowed for each surface. The compositor can revoke
+      active state on incompatible rendering and on plugin unload. Clients must
+      stop using transparency on revocation. An inactive state whose
+      reason is "renderer retiring" also requests destruction of this object;
+      retirement overrides serial freshness. The object remains valid until
+      the client sends destroy. An initial inactive state whose
+      reason is "awaiting commit" acknowledges a pending first render rather
+      than rejecting it; explicitly prepared clients retain their bounded
+      preparation until activation, rejection or their deadline. Foreground rendering remains owned
+      by the client. Invalid requests terminate only the offending client.
+    </description>
+    <request name="destroy" type="destructor"/>
+    <request name="set_region">
+      <arg name="serial" type="uint"/>
+      <arg name="x" type="int"/><arg name="y" type="int"/>
+      <arg name="width" type="int"/><arg name="height" type="int"/>
+      <arg name="offset" type="uint"/>
+    </request>
+    <request name="clear"><arg name="serial" type="uint"/></request>
+    <event name="state">
+      <arg name="serial" type="uint"/>
+      <arg name="active" type="uint"/>
+      <arg name="reason" type="string"/>
+    </event>
+    <request name="set_glass" since="2">
+      <description summary="independently implemented curved glass material">
+        Replaces pending state and latches at the next surface commit, like
+        set_region. Radius is 0..512 logical pixels and no larger than half
+        the shorter side; lensing is 0..32 logical pixels, diffusion 0..12,
+        highlights 0..100. All geometry and serial constraints still apply.
+        The compositor renders a rounded lens and its shadow before foreground.
+        No arbitrary shader, colour or desktop texture is supplied by clients.
+      </description>
+      <arg name="serial" type="uint"/>
+      <arg name="x" type="int"/><arg name="y" type="int"/>
+      <arg name="width" type="int"/><arg name="height" type="int"/>
+      <arg name="radius" type="uint"/>
+      <arg name="lensing" type="uint"/>
+      <arg name="diffusion" type="uint"/>
+      <arg name="highlights" type="uint"/>
+    </request>
+    <event name="foreground" since="3">
+      <description summary="readable ink for the live backdrop">
+        Suggests light ink (dark_ink=0) or dark ink (dark_ink=1) for the active
+        glass descriptor identified by serial. Clients retain ownership of
+        foreground styling and may ignore this suggestion. No backdrop pixels
+        or colours are returned. This event is unavailable to version 1/2 clients
+        and is revoked with active state; opaque fallback owns its own colours.
+      </description>
+      <arg name="serial" type="uint"/>
+      <arg name="dark_ink" type="uint"/>
+    </event>
+    <request name="set_foreground_enabled" since="3">
+      <description summary="opt into foreground suggestions">
+        Enabled is 0 or 1, initially 0. This immediate preference does not change
+        the committed descriptor or foreground itself. Disabled clients receive
+        no suggestions and incur no reduction/readback work. Enabling schedules
+        a fresh sample when an active compatible glass descriptor is rendered.
+      </description>
+      <arg name="enabled" type="uint"/>
+    </request>
+    <request name="set_motion_mode" since="4">
+      <description summary="explicit owned layer motion preference">
+        Mode is 0 (native behavior, the default), 1 (bounded compositor-owned
+        spring), or 2 (immediate reveal for reduced motion). This immediate
+        preference applies only to a compatible whole-surface glass layer;
+        ordinary windows and other surfaces retain native behavior. The client
+        cannot supply animation code or an unbounded physics configuration.
+        Input follows the visible geometry, including during a native resize.
+        Clearing material or retiring the renderer restores native configuration.
+      </description>
+      <arg name="mode" type="uint"/>
+    </request>
+  </interface>
+</protocol>

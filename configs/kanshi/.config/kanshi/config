@@ -1,0 +1,19 @@
+# Manual Settings changes use the same output manager as automatic profiles.
+include ~/.local/share/kanso/source/kanshi/.config/kanshi/kanso-settings.conf
+
+# Profile for when you are on the go (Laptop only)
+profile {
+    output eDP-1 enable mode 1920x1080 position 0,0
+}
+
+# Profile for when the external monitor is plugged in
+profile {
+    output eDP-1 disable
+    output HDMI-A-1 enable mode 1920x1080 position 0,0
+}
+
+profile "dual"{
+    # übereinander beide aktiviert, laptop unter desktop
+    output HDMI-A-1 enable mode 1920x1080@144 position 0,0
+    output eDP-1 enable mode 1920x1080 position 0,1080
+  }

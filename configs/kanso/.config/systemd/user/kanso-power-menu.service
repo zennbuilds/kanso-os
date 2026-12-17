@@ -1,0 +1,12 @@
+[Unit]
+Description=Desktop power-menu
+PartOf=kanso-desktop-session.target
+StartLimitIntervalSec=30
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/kanso/source/scripts/power_menu.sh --warm
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5

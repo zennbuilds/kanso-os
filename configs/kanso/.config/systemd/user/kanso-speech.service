@@ -1,0 +1,13 @@
+[Unit]
+Description=Desktop speech to text service and HUD
+PartOf=kanso-desktop-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+StartLimitIntervalSec=30
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python %h/.local/share/kanso/source/scripts/speech_service.py
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5

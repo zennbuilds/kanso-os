@@ -1,0 +1,84 @@
+# Maintainer: Kanso OS <packaging@kanso-os.org>
+# Kanso OS GTK4 greetd login greeter (org.kanso_os.Login) and session launcher assets.
+
+pkgname=kanso-greeter
+pkgver=0.1.0
+pkgrel=2
+pkgdesc='GTK4 greetd login greeter and Wayland session launcher for Kanso OS'
+arch=('any')
+url='https://github.com/zennbuilds/kanso-os'
+license=('MIT')
+depends=(
+  'cage'
+  'dbus'
+  'greetd'
+  'gtk4'
+  'inter-font'
+  'kanso-themes'
+  'python'
+  'python-cairo'
+  'python-gobject'
+  'python-pillow'
+)
+
+_kanso_src() {
+  if [[ -n "${KANSO_SRC_ROOT:-}" && -d "${KANSO_SRC_ROOT}" ]]; then
+    printf '%s\n' "${KANSO_SRC_ROOT}"
+  elif [[ -d "${srcdir}/kanso-src" ]]; then
+    printf '%s\n' "${srcdir}/kanso-src"
+  else
+    printf '%s\n' "${startdir}/../../.."
+  fi
+}
+
+package() {
+  local src
+  src="$(_kanso_src)"
+  install -Dm644 "${src}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+
+  # 1. GTK4 login application modules (org.kanso_os.Login).
+  install -Dm755 "${src}/system/greeter/login.py" "${pkgdir}/usr/lib/kanso/greeter/login.py"
+  install -Dm644 "${src}/system/greeter/auth.py" "${pkgdir}/usr/lib/kanso/greeter/auth.py"
+  install -Dm644 "${src}/scripts/scene_visuals.py" "${pkgdir}/usr/lib/kanso/greeter/scene_visuals.py"
+  install -Dm644 "${src}/scripts/login_style.py" "${pkgdir}/usr/lib/kanso/greeter/login_style.py"
+  install -Dm644 "${src}/scripts/login_clock.py" "${pkgdir}/usr/lib/kanso/greeter/login_clock.py"
+
+  # 2. Greeter and Hyprland session launcher executables (rewriting /usr/local paths to /usr/lib/kanso).
+  install -dm755 "${pkgdir}/usr/lib/kanso/libexec"
+  sed 's|/usr/local/lib/kanso-greeter/login\.py|/usr/lib/kanso/greeter/login.py|g' \
+    "${src}/system/greeter/launch.py" > "${pkgdir}/usr/lib/kanso/libexec/kanso-greeter"
+  chmod 755 "${pkgdir}/usr/lib/kanso/libexec/kanso-greeter"
+  install -Dm755 "${src}/system/greeter/start-hyprland.sh" "${pkgdir}/usr/lib/kanso/libexec/kanso-start-hyprland"
+
+  # 3. Wayland session entry (pointing at packaged kanso-start-hyprland) and greeter theme/config assets.
+  install -dm755 "${pkgdir}/usr/share/wayland-sessions"
+  sed 's|/usr/local/libexec/kanso-start-hyprland|/usr/lib/kanso/libexec/kanso-start-hyprland|g' \
+    "${src}/system/greeter/hyprland.desktop" > "${pkgdir}/usr/share/wayland-sessions/kanso-hyprland.desktop"
+  chmod 644 "${pkgdir}/usr/share/wayland-sessions/kanso-hyprland.desktop"
+  install -Dm644 "${src}/system/greeter/appearance.json" \
+    "${pkgdir}/usr/share/kanso/greeter/appearance.json"
+  install -Dm644 "${src}/system/greeter/regreet.toml" \
+    "${pkgdir}/usr/share/kanso/greeter/regreet.toml"
+  install -Dm644 "${src}/system/greeter/regreet.css" \
+    "${pkgdir}/usr/share/kanso/greeter/regreet.css"
+  install -Dm644 "${src}/system/greeter/regreet.css.in" \
+    "${pkgdir}/usr/share/kanso/greeter/regreet.css.in"
+
+  # 4. Pre-rendered login background and Kanso mark (matches regreet.toml & login.py /usr/share/backgrounds/ paths).
+  install -Dm644 "${src}/system/greeter/kanso-login.png" \
+    "${pkgdir}/usr/share/backgrounds/kanso-login.png"
+  install -Dm644 "${src}/system/greeter/kanso-mark.png" \
+    "${pkgdir}/usr/share/backgrounds/kanso-mark.png"
+
+  # 5. Packaged greetd configuration template targeting /usr/lib/kanso/libexec/kanso-greeter.
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/kanso/greeter/greetd.toml" <<'TOML'
+[terminal]
+vt = 1
+
+[default_session]
+command = "env GTK_USE_PORTAL=0 GDK_DEBUG=no-portals dbus-run-session cage -s -mlast -d -- /usr/lib/kanso/libexec/kanso-greeter"
+user = "greeter"
+TOML
+
+  chmod -R u+rwX,go+rX,go-w "${pkgdir}"
+}

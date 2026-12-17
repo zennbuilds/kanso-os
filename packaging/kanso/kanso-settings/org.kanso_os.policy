@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Kanso OS</vendor>
+  <vendor_url>https://kanso-os.org</vendor_url>
+
+  <action id="org.kanso_os.settings.battery-mode">
+    <description>Configure Kanso OS battery charge mode</description>
+    <message>Authentication is required to update battery charge thresholds.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/kanso/libexec/battery_mode_setup.sh</annotate>
+  </action>
+
+  <action id="org.kanso_os.settings.sleep-setup">
+    <description>Configure Kanso OS sleep mode and hibernation</description>
+    <message>Authentication is required to update deep sleep or hibernation configuration.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/kanso/libexec/sleep_setup.sh</annotate>
+  </action>
+
+  <action id="org.kanso_os.settings.power-tuning">
+    <description>Configure Kanso OS system power tuning</description>
+    <message>Authentication is required to apply or roll back system power tuning.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/kanso/libexec/power_tuning_setup.sh</annotate>
+  </action>
+
+  <action id="org.kanso_os.settings.system-setup">
+    <description>Apply Kanso OS managed system assets</description>
+    <message>Authentication is required to update Kanso OS login, boot, or sleep configuration.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/kanso/libexec/desktop_setup.sh</annotate>
+  </action>
+
+  <action id="org.kanso_os.settings.backup-system">
+    <description>Run Kanso OS system backup snapshot</description>
+    <message>Authentication is required to back up protected system directories.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.kanso_os.store.manage-packages">
+    <description>Install or remove packages from Kanso Store</description>
+    <message>Authentication is required to manage system packages in Kanso Store.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/kanso/libexec/kanso_pkg_helper.py</annotate>
+  </action>
+</policyconfig>

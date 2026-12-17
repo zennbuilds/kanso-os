@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly Restic retention and prune
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=2h
+Unit=kanso-restic-prune.service
+
+[Install]
+WantedBy=timers.target

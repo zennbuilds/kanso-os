@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+
+  <path d="M12 3.2 L14.1 9.9 L20.8 12 L14.1 14.1 L12 20.8 L9.9 14.1 L3.2 12 L9.9 9.9 Z" fill="{{LAYER_3}}"/>
+  <circle cx="18.2" cy="5.8" r="1.5" fill="{{ACCENT}}"/>
+</svg>

@@ -1,0 +1,128 @@
+# First-Release Wallpaper Generation Prompts (Dark & Light Pairs)
+# Hand any block below to an image-generation agent to produce original 16:9 4K
+# (3840x2160, or highest 16:9 resolution) Dark + Light wallpaper pairs.
+# Save generated finals into assets/wallpapers/ (and themes/<theme>/ where
+# applicable, EXCEPT Y2K — see note in Section 3 below so the existing default
+# Y2K wallpaper is preserved). Return all saved file paths in your response.
+
+# Every bundled wallpaper must exclude all living beings and their depictions,
+# including people, animals, plants, fungi, and other organisms. Check small
+# background details, patterns, and reflections in both appearance modes.
+
+================================================================================
+1. CATPPUCCIN (Dark: Mocha / Macchiato / Frappe  +  Light: Latte)
+================================================================================
+
+[DARK MODE — generate first]
+Create an original 16:9 4K (3840x2160) desktop wallpaper for a Catppuccin Linux
+desktop theme. Minimalist fine-art 3D still life of smooth matte-ceramic
+architectural waves and two softly frosted translucent glass spheres resting on
+a velvety deep indigo-plum plane (#1e1e2e / #24273a). Soft studio rim lighting
+washes across the lower-right sculptural curves in gentle Catppuccin pastels:
+luminous mauve (#cba6f7), warm peach (#fab387), soft lavender (#b4befe), and a
+whisper of cool sky blue (#89b4fa). Keep the upper third and left side calm,
+spacious, and dark (#1e1e2e fading softly into #181825) so desktop windows and
+the top bar read cleanly. Tactile velvet-matte finishes, clean gradients, quiet
+and refined, zero clutter. No cats, animals, people, faces, plants, text,
+logos, watermarks, or UI. Output the finished wallpaper only.
+
+[LIGHT MODE — edit the Dark Mode image]
+Edit the generated Catppuccin wallpaper into its matching bright daylight
+Catppuccin Latte variant. Preserve the exact same ceramic wave geometry, frosted
+spheres, camera angle, and framing. Shift the entire lighting and atmosphere to
+soft warm morning daylight: airy cream-porcelain backdrop (#eff1f5 fading to
+#e6e9ef), matte alabaster ceramic curves with subtle lavender-violet (#8839ef),
+soft sapphire blue (#1e66f5), and warm apricot-rosewater (#dc8a78) refracted
+caustics along the lower-right glass spheres. Keep the upper third and left
+calm, bright, and clean for dark text. No living beings, text, logos, or UI.
+
+================================================================================
+2. FLEX (Onboarding Wallpaper — Dark & Light)
+================================================================================
+
+[DARK MODE — generate first]
+Create an original 16:9 4K (3840x2160) minimalist editorial desktop wallpaper
+for "Flex", a theme that automatically adapts all OS colors to the user's
+wallpaper. Deep matte obsidian-charcoal studio canvas (#121318) with a single
+graceful, out-of-focus soft prismatic light ribbon curving gently along the
+bottom edge (subtle glass-refraction hues of cyan, violet, amber, and rose,
+restrained and atmospheric). Centered cleanly in the middle third with generous
+negative space around it, render crisp, minimalist geometric sans-serif
+typography in soft off-white (#f0f2f6):
+  Line 1 (medium weight, clean, uncrowded):  Press Super + W to choose your wallpaper
+  Line 2 (smaller, muted light grey, subtle): Flex adapts your desktop colors to any image.
+No extra icons, buttons, mockups, borders, logos, or clutter. Crisp legible
+spelling, clean kerning, ultra-refined modern OS aesthetic.
+
+[LIGHT MODE — edit the Dark Mode image]
+Edit the generated Flex wallpaper into its matching Light Mode variant. Preserve
+the exact layout, subtle bottom prismatic glass-refraction ribbon, and exact
+typography placement and spelling:
+  Line 1:  Press Super + W to choose your wallpaper
+  Line 2:  Flex adapts your desktop colors to any image.
+Change the backdrop to a calm, warm matte alabaster paper canvas (#f2f3f7),
+soften the bottom prismatic light ribbon into delicate pastel refraction, and
+render the typography in crisp deep charcoal (#181a20) with muted slate grey
+for Line 2. Clean, airy, high contrast, no extra UI or logos.
+
+================================================================================
+3. Y2K (Our Original Orbital Chrome Wallpaper — Dark & Light)
+================================================================================
+
+NOTE FOR IMAGE-GEN AGENT: We already have an original default Y2K wallpaper
+(themes/y2k/wp.png & themes/y2k/wp-light.png) that we like — do NOT swap out or
+overwrite the default Y2K theme wallpaper. Generate these two new variants as
+additional wallpaper choices in assets/wallpapers/ (for example
+y2k-orbital-v2-dark.png and y2k-orbital-v2-light.png) and include both saved
+variants in your response.
+
+[DARK MODE — generate first]
+Create an original 16:9 4K (3840x2160) Y2K futurism abstract desktop wallpaper.
+Early-2000s digital-future sculpture: a polished liquid-chrome elliptical
+orbital ring intersecting translucent icy-cyan acrylic arcs with delicate
+violet iridescence, floating over a deep midnight-navy-to-cobalt atmosphere
+with a subtle luminous horizon line. Concentrate the sculptural forms across
+the lower and right-center area, leaving generous calm dark negative space
+across the upper third and left side for desktop windows. Cool luminous studio
+highlights, crisp silver specular edges, clean high-end 3D render gradients, no
+visual clutter. No living beings, people, animals, plants, faces, text, logos,
+watermarks, star fields, dense grids, or UI mockups.
+
+[LIGHT MODE — edit the Dark Mode image]
+Edit the generated Y2K orbital wallpaper into a bright daylight variant while
+preserving the exact orbital sculpture, camera angle, silhouettes, and
+placement. Transform the sky and reflections to pearl-white and pale icy sky
+blue with a soft luminous daylight horizon, mirror-polished bright silver
+chrome, crystal-clear cyan acrylic arcs, and faint lavender iridescence. Keep
+calm airy negative space across the upper third and left. No sun disk, no
+living beings, no text, logos, watermarks, or UI.
+
+================================================================================
+4. SEA GLASS (Fresh Widescreen Composition — Dark & Light)
+================================================================================
+
+[LIGHT MODE — generate first]
+Create an original photorealistic 16:9 4K (3840x2160) desktop wallpaper for a
+Sea Glass desktop theme using a sweeping low-angle macro horizon composition
+(NOT a flat top-down grid). Along a graceful diagonal drift across the lower
+right foreground, arrange a natural curved cluster of smooth, frosted tumbled
+sea-glass pebbles in luminous aqua cyan, jade mint green, deep cobalt blue,
+warm honey amber, and frosted milky clear resting on fine pale ivory-limestone
+sand. Warm low late-afternoon sunlight shines through the frosted translucent
+pebbles from the upper left, casting brilliant colored caustic light pools and
+soft long teal-grey shadows across the smooth pale surface. Shallow depth of
+field gently softens the far edge into a wide, serene sunlit ivory-and-mist
+upper-left negative space ideal for desktop windows and the top bar. Tactile
+matte frosted glass texture with tiny micro-pitting and softened organic edges.
+No sharp manufactured glass, no people, animals, plants, text, logos, or UI.
+
+[DARK MODE — edit the Light Mode image]
+Edit the generated Sea Glass wallpaper into its matching twilight/moonlit Dark
+Mode variant while preserving the exact curved sea-glass pebble arrangement,
+camera angle, and composition. Transform the pale limestone shore into smooth
+deep-teal wet coastal slate (#0e2024 / #132c31) under cool silver moonlight and
+soft underwater bioluminescent rim light from behind the pebbles. The frosted
+sea-glass stones glow softly from within in deep luminous jade, aqua cyan,
+cobalt, and muted warm amber, casting subtle colored caustic reflections onto
+the dark wet stone. Keep the upper left calm, velvety dark sea-teal for crisp
+white desktop typography. No living beings, text, logos, watermarks, or UI.

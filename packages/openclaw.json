@@ -1,0 +1,20 @@
+{
+  "version": "2026.11.6",
+  "tag": "v2026.11.6",
+  "source": "https://github.com/openclaw/openclaw",
+  "revision": "06afb10d3272cc9deaf38ca6a3b7b839d5935638",
+  "license": "MIT",
+  "node_min_major": 24,
+  "archive": {
+    "url": "https://registry.npmjs.org/openclaw/-/openclaw-2026.11.6.tgz",
+    "sha256": "0ad54c943c7365ff78cdb0c317c2cd73fd6af9df404da02c7cde9787ea3322ad",
+    "integrity": "sha512-4MGjAMv8QlVrul3ZbCu8KjM7GhXfLdLzf0IrsO5QZ8LC3oYkduqs2rZiZpPDmTRpT6kXYke/OVaWrB+YmhBHLw==",
+    "size": 118651532
+  },
+  "notice": {
+    "url": "https://raw.githubusercontent.com/openclaw/openclaw/06afb10d3272cc9deaf38ca6a3b7b839d5935638/LICENSE",
+    "sha256": "9efd316ecf1c4c60f6fd5d26433142fff2b6794d7d328e9bc6179b29bf9c82a4",
+    "size": 1076
+  },
+  "dependencies": ["nodejs", "npm"]
+}

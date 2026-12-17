@@ -1,0 +1,115 @@
+# Core Hyprland session and theme runtime
+hyprland
+awww
+hyprlock
+hypridle
+hyprcursor
+hyprsunset
+rofi
+kitty
+wayland
+wayland-protocols
+# Local Cua Driver: explicit runtime libraries and app accessibility service.
+libx11
+libxi
+libxkbcommon
+at-spi2-core
+# Personal Companion (headless OpenClaw runtime): official Arch extra Node.js.
+nodejs
+npm
+xdg-desktop-portal
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+
+# Audio, network, Bluetooth, power and desktop integration
+pipewire
+pipewire-pulse
+# Settings audio adapter
+libpulse
+wireplumber
+networkmanager
+# VPN profile import in Settings
+networkmanager-openvpn
+# Optional native connection editor (retained alongside integrated Settings)
+nm-connection-editor
+bluez
+bluez-utils
+blueman
+brightnessctl
+playerctl
+pavucontrol
+libnotify
+polkit
+polkit-kde-agent
+tuned
+tuned-ppd
+inotify-tools
+pacman-contrib
+# pidof and owned-terminal checks for safe power transitions
+psmisc
+zram-generator
+upower
+
+# Build, shell and search support
+base-devel
+rustup
+kanshi
+ripgrep
+zsh-syntax-highlighting
+lm_sensors
+
+# Wallpaper, screenshots and small Wayland helpers
+# grim stays for the VM lab harness / capture fallback; user screenshots are
+# native (kanso-shell screencopy + built-in annotator — no slurp/satty).
+# tesseract powers native Live Text (Phase 2); tesseract-data-eng satisfies
+# Arch's virtual tessdata dependency non-interactively, while hash-pinned
+# tessdata_fast is managed by kanso-shell (packages/tessdata-fast.json).
+grim
+tesseract
+tesseract-data-eng
+wl-clipboard
+wtype
+xdg-utils
+imagemagick
+file
+jq
+
+# File manager, terminal/editor and shell tooling used by the configs
+dolphin
+kdialog
+ark
+loupe
+showtime
+ebook-tools
+gvfs
+qt6ct
+kvantum
+neovim
+helix
+fastfetch
+zsh
+eza
+fzf
+zoxide
+croc
+git
+uv
+python
+python-gobject
+python-cairo
+# Rasterize the user's login and startup appearance from Settings.
+python-pillow
+gtk4
+libadwaita
+gtk4-layer-shell
+restic
+rclone
+stow
+
+# Fonts referenced by Kitty, Kanso Shell, Rofi and notifications
+noto-fonts
+inter-font
+noto-fonts-emoji
+ttf-jetbrains-mono-nerd
+ttf-nerd-fonts-symbols
+ttf-iosevka-nerd

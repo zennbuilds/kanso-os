@@ -1,0 +1,753 @@
+{
+  "schema_version": 1,
+  "store": {
+    "app_id": "org.kanso_os.Store",
+    "name": "Kanso Store",
+    "summary": "Curated software, local AI models, and agent harnesses for Kanso OS",
+    "polkit_action": "org.kanso_os.store.manage-packages"
+  },
+  "update_channels": {
+    "official_pacman": {
+      "label": "Official System Updates (pacman)",
+      "description": "Signed binary packages from Arch official repositories and the [kanso] repository.",
+      "managed_by": "pacman",
+      "repositories": ["core", "extra", "multilib", "kanso"],
+      "enabled_by_default": true,
+      "opt_in": false,
+      "uses_aur": false,
+      "requires_root": true,
+      "polkit_action": "org.kanso_os.store.manage-packages"
+    },
+    "community_aur": {
+      "label": "Community AUR Updates (opt-in)",
+      "description": "Community-maintained AUR packages built locally. Strictly separated from official pacman updates and disabled until explicitly enabled.",
+      "managed_by": "aur",
+      "repositories": ["aur"],
+      "enabled_by_default": false,
+      "opt_in": true,
+      "uses_aur": true,
+      "requires_root": false,
+      "trust_notice": "Community AUR packages are not signed by Arch Linux or Kanso OS. Inspect PKGBUILDs before installing or updating."
+    },
+    "user_managed": {
+      "label": "User-Space Models & Runtimes",
+      "description": "Checksum-verified local AI models and user-isolated agent runtimes installed inside your home directory without root privileges.",
+      "managed_by": "kanso-store",
+      "repositories": ["huggingface", "npm-pinned", "upstream-release"],
+      "enabled_by_default": true,
+      "opt_in": false,
+      "uses_aur": false,
+      "requires_root": false
+    }
+  },
+  "lanes": {
+    "pacman-curated": {
+      "index": 1,
+      "label": "Curated Packages",
+      "description": "Prebuilt Arch official and [kanso] packages installed via pacman (plus explicitly opt-in Community AUR entries).",
+      "install_root": "/usr",
+      "requires_root": true
+    },
+    "user-model": {
+      "index": 2,
+      "label": "Local AI Models",
+      "description": "On-device speech-to-text and text-to-speech weights downloaded into Kanso OS shared user storage.",
+      "install_root": "~/.local/share/kanso/models",
+      "requires_root": false
+    },
+    "user-runtime": {
+      "index": 3,
+      "label": "User Runtimes",
+      "description": "Isolated user-space runtimes and agent CLIs installed into user storage without modifying system libraries.",
+      "install_root": "~/.local/share/kanso/runtimes",
+      "requires_root": false
+    }
+  },
+  "agent_harnesses": [
+    {
+      "id": "antigravity",
+      "provider": "Google Antigravity",
+      "name": "Antigravity 2.0",
+      "summary": "Google's agentic CLI and desktop IDE workspace.",
+      "homepage": "https://antigravity.google",
+      "slots": {
+        "cli": {
+          "name": "Antigravity CLI",
+          "slot_label": "CLI",
+          "command": "agy",
+          "lane": "user-runtime",
+          "install_path": "~/.local/share/kanso/runtimes/antigravity-cli",
+          "update_channel": "user_managed",
+          "summary": "Terminal-first Antigravity 2.0 agent harness (agy)."
+        },
+        "desktop": {
+          "name": "Antigravity 2.0 Desktop",
+          "slot_label": "Desktop",
+          "lane": "user-runtime",
+          "upstream_installer": "antigravity_desktop",
+          "manifest_url": "https://antigravity-hub-auto-updater-974169037036.us-central1.run.app/manifest/latest-x64-linux.yml",
+          "install_path": "~/.local/share/Antigravity-x64",
+          "desktop_id": "antigravity.desktop",
+          "detect_desktop_ids": ["antigravity.desktop"],
+          "detect_paths": [
+            "~/.local/share/Antigravity-x64/antigravity",
+            "~/.local/bin/antigravity"
+          ],
+          "update_channel": "user_managed",
+          "summary": "Native Antigravity 2.0 desktop application (direct official Google release)."
+        }
+      }
+    },
+    {
+      "id": "claude",
+      "provider": "Anthropic",
+      "name": "Claude",
+      "summary": "Anthropic's Claude Code terminal harness and Claude Desktop app.",
+      "homepage": "https://claude.ai",
+      "slots": {
+        "cli": {
+          "name": "Claude Code",
+          "slot_label": "CLI",
+          "command": "claude",
+          "lane": "user-runtime",
+          "install_path": "~/.local/share/kanso/runtimes/claude-code",
+          "update_channel": "user_managed",
+          "summary": "Interactive terminal coding agent by Anthropic."
+        },
+        "desktop": {
+          "name": "Claude Desktop",
+          "slot_label": "Desktop",
+          "lane": "pacman-curated",
+          "package": "claude-desktop-bin",
+          "repo": "aur",
+          "desktop_id": "claude-desktop.desktop",
+          "update_channel": "community_aur",
+          "opt_in_required": true,
+          "summary": "Desktop client for Claude (Community AUR opt-in)."
+        }
+      }
+    },
+    {
+      "id": "openai",
+      "provider": "OpenAI",
+      "name": "OpenAI / ChatGPT",
+      "summary": "OpenAI's Codex CLI harness and ChatGPT Desktop client.",
+      "homepage": "https://openai.com",
+      "slots": {
+        "cli": {
+          "name": "Codex",
+          "slot_label": "CLI",
+          "command": "codex",
+          "lane": "user-runtime",
+          "install_path": "~/.local/share/kanso/runtimes/codex",
+          "update_channel": "user_managed",
+          "summary": "Lightweight OpenAI terminal coding agent."
+        },
+        "desktop": {
+          "name": "ChatGPT Desktop",
+          "slot_label": "Desktop",
+          "lane": "user-runtime",
+          "upstream_installer": "chatgpt_desktop",
+          "download_url": "https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb",
+          "install_path": "~/.local/share/chatgpt",
+          "desktop_id": "chatgpt.desktop",
+          "detect_desktop_ids": ["chatgpt.desktop", "chatgpt-desktop.desktop"],
+          "detect_paths": [
+            "~/.local/share/chatgpt/ChatGPT",
+            "~/.local/bin/chatgpt"
+          ],
+          "update_channel": "user_managed",
+          "summary": "Desktop client for ChatGPT (direct official OpenAI release)."
+        }
+      }
+    },
+    {
+      "id": "opencode",
+      "provider": "OpenCode",
+      "name": "OpenCode 2.0",
+      "summary": "Open-source multi-provider coding agent for terminal and desktop.",
+      "homepage": "https://opencode.ai",
+      "slots": {
+        "cli": {
+          "name": "OpenCode 2.0 CLI",
+          "slot_label": "CLI",
+          "command": "opencode",
+          "lane": "user-runtime",
+          "install_path": "~/.local/share/kanso/runtimes/opencode",
+          "update_channel": "user_managed",
+          "summary": "Terminal UI coding harness supporting local and cloud models."
+        },
+        "desktop": {
+          "name": "OpenCode 2.0 Desktop",
+          "slot_label": "Desktop",
+          "lane": "pacman-curated",
+          "package": "opencode-desktop-bin",
+          "repo": "aur",
+          "desktop_id": "opencode-desktop.desktop",
+          "update_channel": "community_aur",
+          "opt_in_required": true,
+          "summary": "Graphical OpenCode 2.0 desktop workspace (Community AUR opt-in)."
+        }
+      }
+    },
+    {
+      "id": "openclaw",
+      "provider": "OpenClaw",
+      "name": "OpenClaw",
+      "summary": "Personal AI companion engine for Kanso OS with a local OpenClaw Gateway.",
+      "homepage": "https://github.com/openclaw/openclaw",
+      "slots": {
+        "cli": {
+          "name": "OpenClaw Gateway CLI",
+          "slot_label": "CLI",
+          "command": "kanso-openclaw",
+          "lane": "user-runtime",
+          "managed_runtime": "openclaw",
+          "install_path": "~/.local/share/kanso/openclaw",
+          "update_channel": "user_managed",
+          "summary": "Headless OpenClaw Gateway command (kanso-openclaw); updates are integrity-verified between OS releases."
+        },
+        "desktop": {
+          "name": "OpenClaw",
+          "slot_label": "Desktop",
+          "lane": "user-runtime",
+          "managed_runtime": "openclaw",
+          "command": "kanso-openclaw",
+          "desktop_id": "openclaw.desktop",
+          "install_path": "~/.local/share/kanso/openclaw",
+          "update_channel": "user_managed",
+          "summary": "OpenClaw companion app window backed by the local Gateway."
+        }
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "firefox",
+      "name": "Firefox",
+      "category": "browsers",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "firefox",
+      "repo": "extra",
+      "desktop_id": "firefox.desktop",
+      "command": "firefox",
+      "summary": "Fast, privacy-focused web browser"
+    },
+    {
+      "id": "zen-browser",
+      "name": "Zen Browser",
+      "category": "browsers",
+      "lane": "pacman-curated",
+      "update_channel": "community_aur",
+      "opt_in_required": true,
+      "package": "zen-browser-bin",
+      "repo": "aur",
+      "desktop_id": "zen.desktop",
+      "command": "zen-browser",
+      "summary": "Calm, keyboard-friendly Firefox-based browser"
+    },
+    {
+      "id": "zed",
+      "name": "Zed",
+      "category": "development",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "zed",
+      "repo": "extra",
+      "desktop_id": "dev.zed.Zed.desktop",
+      "command": "zeditor",
+      "summary": "High-performance GPU-accelerated code editor"
+    },
+    {
+      "id": "obsidian",
+      "name": "Obsidian",
+      "category": "productivity",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "obsidian",
+      "repo": "extra",
+      "desktop_id": "obsidian.desktop",
+      "command": "obsidian",
+      "summary": "Local-first Markdown notes and knowledge base"
+    },
+    {
+      "id": "obs-studio",
+      "name": "OBS Studio",
+      "category": "creative",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "obs-studio",
+      "repo": "extra",
+      "desktop_id": "com.obsproject.Studio.desktop",
+      "command": "obs",
+      "summary": "Screen recording and live streaming for Wayland"
+    },
+    {
+      "id": "gimp",
+      "name": "GIMP",
+      "category": "creative",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "gimp",
+      "repo": "extra",
+      "desktop_id": "gimp.desktop",
+      "command": "gimp",
+      "summary": "Image editor and illustration studio"
+    },
+    {
+      "id": "libreoffice-fresh",
+      "name": "LibreOffice",
+      "category": "productivity",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "libreoffice-fresh",
+      "repo": "extra",
+      "desktop_id": "libreoffice-startcenter.desktop",
+      "command": "libreoffice",
+      "summary": "Documents, spreadsheets, and presentations"
+    },
+    {
+      "id": "brave",
+      "name": "Brave",
+      "category": "browsers",
+      "lane": "pacman-curated",
+      "update_channel": "community_aur",
+      "opt_in_required": true,
+      "package": "brave-bin",
+      "repo": "aur",
+      "desktop_id": "brave-browser.desktop",
+      "command": "brave",
+      "summary": "Fast Chromium browser with strong privacy defaults"
+    },
+    {
+      "id": "chromium",
+      "name": "Chromium",
+      "category": "browsers",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "chromium",
+      "repo": "extra",
+      "desktop_id": "chromium.desktop",
+      "command": "chromium",
+      "summary": "Open-source Chromium browser, straight from Arch"
+    },
+    {
+      "id": "vscodium",
+      "name": "VSCodium",
+      "category": "development",
+      "lane": "pacman-curated",
+      "update_channel": "community_aur",
+      "opt_in_required": true,
+      "package": "vscodium-bin",
+      "repo": "aur",
+      "desktop_id": "codium.desktop",
+      "command": "codium",
+      "summary": "Free VS Code build without Microsoft telemetry"
+    },
+    {
+      "id": "vscode",
+      "name": "Visual Studio Code",
+      "category": "development",
+      "lane": "pacman-curated",
+      "update_channel": "community_aur",
+      "opt_in_required": true,
+      "package": "visual-studio-code-bin",
+      "repo": "aur",
+      "desktop_id": "code.desktop",
+      "command": "code",
+      "summary": "Microsoft's official code editor for development"
+    },
+    {
+      "id": "dbeaver",
+      "name": "DBeaver",
+      "category": "development",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "dbeaver",
+      "repo": "extra",
+      "desktop_id": "io.dbeaver.DBeaver.desktop",
+      "command": "dbeaver",
+      "summary": "Universal database tool for SQL and NoSQL"
+    },
+    {
+      "id": "meld",
+      "name": "Meld",
+      "category": "development",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "meld",
+      "repo": "extra",
+      "desktop_id": "org.gnome.Meld.desktop",
+      "command": "meld",
+      "summary": "Visual diff and merge tool for files"
+    },
+    {
+      "id": "blender",
+      "name": "Blender",
+      "category": "creative",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "blender",
+      "repo": "extra",
+      "desktop_id": "blender.desktop",
+      "command": "blender",
+      "summary": "Professional 3D creation suite for modeling and animation"
+    },
+    {
+      "id": "inkscape",
+      "name": "Inkscape",
+      "category": "creative",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "inkscape",
+      "repo": "extra",
+      "desktop_id": "org.inkscape.Inkscape.desktop",
+      "command": "inkscape",
+      "summary": "Vector graphics editor for logos and illustration"
+    },
+    {
+      "id": "krita",
+      "name": "Krita",
+      "category": "creative",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "krita",
+      "repo": "extra",
+      "desktop_id": "org.kde.krita.desktop",
+      "command": "krita",
+      "summary": "Digital painting studio for illustrators and animators"
+    },
+    {
+      "id": "kdenlive",
+      "name": "Kdenlive",
+      "category": "creative",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "kdenlive",
+      "repo": "extra",
+      "desktop_id": "org.kde.kdenlive.desktop",
+      "command": "kdenlive",
+      "summary": "Video editor for cutting and mixing footage"
+    },
+    {
+      "id": "audacity",
+      "name": "Audacity",
+      "category": "creative",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "audacity",
+      "repo": "extra",
+      "desktop_id": "audacity.desktop",
+      "command": "audacity",
+      "summary": "Record and edit audio tracks and podcasts"
+    },
+    {
+      "id": "thunderbird",
+      "name": "Thunderbird",
+      "category": "productivity",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "thunderbird",
+      "repo": "extra",
+      "desktop_id": "org.mozilla.Thunderbird.desktop",
+      "command": "thunderbird",
+      "summary": "Email, calendar, and contacts in one app"
+    },
+    {
+      "id": "bitwarden",
+      "name": "Bitwarden",
+      "category": "productivity",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "bitwarden",
+      "repo": "extra",
+      "desktop_id": "bitwarden.desktop",
+      "command": "bitwarden-desktop",
+      "summary": "Password manager for all your logins"
+    },
+    {
+      "id": "keepassxc",
+      "name": "KeePassXC",
+      "category": "productivity",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "keepassxc",
+      "repo": "extra",
+      "desktop_id": "org.keepassxc.KeePassXC.desktop",
+      "command": "keepassxc",
+      "summary": "Offline password vault with strong encryption"
+    },
+    {
+      "id": "okular",
+      "name": "Okular",
+      "category": "productivity",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "okular",
+      "repo": "extra",
+      "desktop_id": "org.kde.okular.desktop",
+      "command": "okular",
+      "summary": "Read and annotate PDFs and open EPUB ebooks"
+    },
+    {
+      "id": "proton-vpn",
+      "name": "Proton VPN",
+      "category": "communication",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "proton-vpn-gtk-app",
+      "repo": "extra",
+      "desktop_id": "proton.vpn.app.gtk.desktop",
+      "command": "protonvpn-app",
+      "summary": "Encrypt your network connection with Proton VPN"
+    },
+    {
+      "id": "signal",
+      "name": "Signal",
+      "category": "communication",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "signal-desktop",
+      "repo": "extra",
+      "desktop_id": "signal.desktop",
+      "command": "signal-desktop",
+      "summary": "Private secure messaging and voice calls"
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "category": "communication",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "telegram-desktop",
+      "repo": "extra",
+      "desktop_id": "org.telegram.desktop.desktop",
+      "command": "Telegram",
+      "summary": "Fast cloud-based messaging with large groups"
+    },
+    {
+      "id": "element",
+      "name": "Element",
+      "category": "communication",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "element-desktop",
+      "repo": "extra",
+      "desktop_id": "io.element.Element.desktop",
+      "command": "element-desktop",
+      "summary": "Secure Matrix chat client for communities"
+    },
+    {
+      "id": "vlc",
+      "name": "VLC",
+      "category": "media",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "vlc",
+      "repo": "extra",
+      "desktop_id": "vlc.desktop",
+      "command": "vlc",
+      "summary": "Plays almost any video or audio file"
+    },
+    {
+      "id": "mpv",
+      "name": "MPV",
+      "category": "media",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "mpv",
+      "repo": "extra",
+      "desktop_id": "mpv.desktop",
+      "command": "mpv",
+      "summary": "Minimal, powerful video player for enthusiasts"
+    },
+    {
+      "id": "strawberry",
+      "name": "Strawberry",
+      "category": "media",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "strawberry",
+      "repo": "extra",
+      "desktop_id": "org.strawberrymusicplayer.strawberry.desktop",
+      "command": "strawberry",
+      "summary": "Music player and collection manager for libraries"
+    },
+    {
+      "id": "easyeffects",
+      "name": "EasyEffects",
+      "category": "media",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "easyeffects",
+      "repo": "extra",
+      "desktop_id": "com.github.wwmm.easyeffects.desktop",
+      "command": "easyeffects",
+      "summary": "Audio effects and equalizer for PipeWire"
+    },
+    {
+      "id": "steam",
+      "name": "Steam",
+      "category": "gaming",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "steam",
+      "repo": "multilib",
+      "desktop_id": "steam.desktop",
+      "command": "steam",
+      "summary": "PC gaming platform with a huge library"
+    },
+    {
+      "id": "lutris",
+      "name": "Lutris",
+      "category": "gaming",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "lutris",
+      "repo": "extra",
+      "desktop_id": "net.lutris.Lutris.desktop",
+      "command": "lutris",
+      "summary": "Open gaming platform for Linux PC games"
+    },
+    {
+      "id": "localsend",
+      "name": "LocalSend",
+      "category": "utilities",
+      "lane": "pacman-curated",
+      "update_channel": "community_aur",
+      "opt_in_required": true,
+      "package": "localsend-bin",
+      "repo": "aur",
+      "desktop_id": "localsend.desktop",
+      "command": "localsend",
+      "summary": "Share files instantly with nearby devices"
+    },
+    {
+      "id": "qbittorrent",
+      "name": "qBittorrent",
+      "category": "utilities",
+      "lane": "pacman-curated",
+      "update_channel": "official_pacman",
+      "package": "qbittorrent",
+      "repo": "extra",
+      "desktop_id": "org.qbittorrent.qBittorrent.desktop",
+      "command": "qbittorrent",
+      "summary": "Fast, clean BitTorrent client without ads"
+    },
+    {
+      "id": "whisper-base-en",
+      "name": "Whisper Base (English)",
+      "category": "speech-stt",
+      "lane": "user-model",
+      "update_channel": "user_managed",
+      "install_path": "~/.local/share/kanso/speech/models/models--Systran--faster-whisper-base.en",
+      "model_family": "whisper",
+      "speech_model_id": "base.en",
+      "language": "en",
+      "quality_tier": "low-latency",
+      "huggingface_repo": "Systran/faster-whisper-base.en",
+      "hardware_tier": "low",
+      "size_label": "145 MB",
+      "size_bytes": 152043520,
+      "ram_label": "~200 MB RAM",
+      "license": "MIT",
+      "summary": "English · Low latency — fast everyday local speech-to-text."
+    },
+    {
+      "id": "whisper-distil-large-v3",
+      "name": "Distil-Whisper Large v3 (English)",
+      "category": "speech-stt",
+      "lane": "user-model",
+      "update_channel": "user_managed",
+      "install_path": "~/.local/share/kanso/speech/models/models--Systran--faster-distil-whisper-large-v3",
+      "model_family": "whisper",
+      "speech_model_id": "distil-large-v3",
+      "language": "en",
+      "quality_tier": "high-quality",
+      "huggingface_repo": "Systran/faster-distil-whisper-large-v3",
+      "hardware_tier": "high",
+      "size_label": "1.5 GB",
+      "size_bytes": 1610612736,
+      "ram_label": "~1.6 GB RAM",
+      "license": "MIT",
+      "summary": "English · High quality — accurate long-form and technical dictation."
+    },
+    {
+      "id": "whisper-base",
+      "name": "Whisper Base (Multilingual)",
+      "category": "speech-stt",
+      "lane": "user-model",
+      "update_channel": "user_managed",
+      "install_path": "~/.local/share/kanso/speech/models/models--Systran--faster-whisper-base",
+      "model_family": "whisper",
+      "speech_model_id": "base",
+      "language": "auto",
+      "quality_tier": "low-latency",
+      "huggingface_repo": "Systran/faster-whisper-base",
+      "hardware_tier": "low",
+      "size_label": "145 MB",
+      "size_bytes": 152043520,
+      "ram_label": "~200 MB RAM",
+      "license": "MIT",
+      "summary": "Multilingual · Low latency — lightweight dictation across 99 languages."
+    },
+    {
+      "id": "whisper-large-v3-turbo",
+      "name": "Whisper Large v3 Turbo (Multilingual)",
+      "category": "speech-stt",
+      "lane": "user-model",
+      "update_channel": "user_managed",
+      "install_path": "~/.local/share/kanso/speech/models/models--mobiuslabsgmbh--faster-whisper-large-v3-turbo",
+      "model_family": "whisper",
+      "speech_model_id": "large-v3-turbo",
+      "language": "auto",
+      "quality_tier": "high-quality",
+      "huggingface_repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+      "hardware_tier": "high",
+      "size_label": "1.6 GB",
+      "size_bytes": 1717986918,
+      "ram_label": "~1.7 GB RAM",
+      "license": "MIT",
+      "summary": "Multilingual · High quality — flagship 99-language speech recognition."
+    },
+    {
+      "id": "kokoro-82m-tts",
+      "name": "Kokoro-82M (High quality)",
+      "category": "speech-tts",
+      "lane": "user-model",
+      "update_channel": "user_managed",
+      "install_path": "~/.local/share/kanso/voice/kokoro",
+      "model_family": "kokoro",
+      "voice_model_id": "kokoro",
+      "quality_tier": "high-quality",
+      "huggingface_repo": "hexgrad/Kokoro-82M",
+      "revision": "f3ff3571791e39611d31c381e3a41a3af07b4987",
+      "manifest": "packages/kokoro.json",
+      "hardware_tier": "mid",
+      "size_label": "330 MB",
+      "size_bytes": 346030080,
+      "license": "Apache-2.0",
+      "summary": "Natural local neural text-to-speech engine with 4 bundled English voices."
+    },
+    {
+      "id": "phonon-31m-tts",
+      "name": "Phonon (Low latency)",
+      "category": "speech-tts",
+      "lane": "user-model",
+      "update_channel": "user_managed",
+      "install_path": "~/.local/share/kanso/voice",
+      "model_family": "phonon",
+      "voice_model_id": "phonon",
+      "quality_tier": "low-latency",
+      "huggingface_repo": "gradium/phonon-31m-en",
+      "revision": "92741c5b07d085ff840e26fea8ce43110b87852f",
+      "manifest": "packages/phonon.json",
+      "hardware_tier": "low",
+      "size_label": "65 MB",
+      "size_bytes": 68157440,
+      "license": "Apache-2.0",
+      "summary": "Compact quantized text-to-speech model for fast local responses."
+    }
+  ]
+}

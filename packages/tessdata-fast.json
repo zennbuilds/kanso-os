@@ -1,0 +1,18 @@
+{
+  "description": "Pinned tessdata_fast language data for Kanso OS Live Text (tesseract LSTM). Downloaded on first use to ~/.local/state/kanso/ocr/tessdata with SHA-256 verification; falls back to system tessdata when unavailable.",
+  "source": "https://github.com/tesseract-ocr/tessdata_fast",
+  "commit": "87416418657359cb625c412a48b6e1d6d41c29bd",
+  "license": "Apache-2.0",
+  "files": {
+    "eng.traineddata": {
+      "url": "https://github.com/tesseract-ocr/tessdata_fast/raw/87416418657359cb625c412a48b6e1d6d41c29bd/eng.traineddata",
+      "size": 4113088,
+      "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+    },
+    "deu.traineddata": {
+      "url": "https://github.com/tesseract-ocr/tessdata_fast/raw/87416418657359cb625c412a48b6e1d6d41c29bd/deu.traineddata",
+      "size": 1525436,
+      "sha256": "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d"
+    }
+  }
+}

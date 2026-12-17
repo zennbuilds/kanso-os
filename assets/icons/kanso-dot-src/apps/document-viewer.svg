@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bk-plate" x1="32" y1="4" x2="32" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{LAYER_1}}"/>
+      <stop offset="1" stop-color="{{PLATE_BG}}"/>
+    </linearGradient>
+    <linearGradient id="bk-page-l" x1="15" y1="18" x2="32" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{LAYER_3}}"/>
+      <stop offset="1" stop-color="{{LAYER_2}}"/>
+    </linearGradient>
+    <linearGradient id="bk-page-r" x1="49" y1="18" x2="32" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="{{LAYER_3}}"/>
+      <stop offset="1" stop-color="{{LAYER_2}}"/>
+    </linearGradient>
+  </defs>
+  <!--PLATE-->
+  <path d="M11 21.5 C16.5 18.2 25 18.4 32 22.8 C39 18.4 47.5 18.2 53 21.5 V46.8 C47.5 43.8 39 44 32 48.2 C25 44 16.5 43.8 11 46.8 Z" fill="{{LAYER_1}}"/>
+  <path d="M13.5 19.2 C19 16.8 26 17.5 32 21.8 C38 17.5 45 16.8 50.5 19.2 V44.5 C45 41.8 38 42.4 32 46.5 C26 42.4 19 41.8 13.5 44.5 Z" fill="{{LAYER_2}}"/>
+  <path d="M16 17.2 C21.2 15.8 27 16.9 31.6 21.2 V45.4 C27 41.4 21.2 40.3 16 41.6 Z" fill="url(#bk-page-l)"/>
+  <path d="M48 17.2 C42.8 15.8 37 16.9 32.4 21.2 V45.4 C37 41.4 42.8 40.3 48 41.6 Z" fill="url(#bk-page-r)"/>
+  <rect x="31.3" y="21" width="1.4" height="24.5" rx="0.7" fill="{{PLATE_BG}}" fill-opacity="0.55"/>
+  <path d="M39.5 16.9 H44.2 V28.5 L41.85 26.2 L39.5 28.5 Z" fill="{{ACCENT}}"/>
+</svg>

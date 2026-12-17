@@ -1,0 +1,33 @@
+[package]
+name = "hyprshell-windows-lib"
+documentation = "https://docs.rs/hyprshell-windows-lib"
+version = "4.11.0-alpha.1"
+description = "A library for managing the overview and switch windows in hyprshell"
+readme = "./README.md"
+categories.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+keywords.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+tracing.workspace = true
+relm4.workspace = true
+gtk4-layer-shell.workspace = true
+core-lib.workspace = true
+exec-lib.workspace = true
+config-lib.workspace = true
+regex.workspace = true
+launcher-lib.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+live_windows = ["exec-lib/live_windows"]
+
+[dev-dependencies]
+test-log.workspace = true

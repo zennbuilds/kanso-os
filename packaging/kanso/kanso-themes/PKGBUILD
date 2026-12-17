@@ -1,0 +1,107 @@
+# Maintainer: Kanso OS <packaging@kanso-os.org>
+# Curated Kanso OS themes, wallpapers, icon renderers, and brand assets.
+
+pkgname=kanso-themes
+pkgver=0.1.0
+pkgrel=2
+pkgdesc='Curated themes, wallpapers, icon renderers, and brand assets for Kanso OS'
+arch=('any')
+url='https://github.com/zennbuilds/kanso-os'
+license=('MIT' 'OFL-1.1' 'LicenseRef-Kanso-Artwork')
+depends=(
+  'hicolor-icon-theme'
+  'python'
+  'python-pillow'
+)
+optdepends=(
+  'whitesur-icon-theme: Prebuilt WhiteSur base icon set for dynamic tinting'
+)
+
+_kanso_src() {
+  if [[ -n "${KANSO_SRC_ROOT:-}" && -d "${KANSO_SRC_ROOT}" ]]; then
+    printf '%s\n' "${KANSO_SRC_ROOT}"
+  elif [[ -d "${srcdir}/kanso-src" ]]; then
+    printf '%s\n' "${srcdir}/kanso-src"
+  else
+    printf '%s\n' "${startdir}/../../.."
+  fi
+}
+
+package() {
+  local src
+  src="$(_kanso_src)"
+  install -Dm644 "${src}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+
+  # 1. Curated themes.
+  install -dm755 "${pkgdir}/usr/share/kanso/themes"
+  cp -a "${src}/themes/." "${pkgdir}/usr/share/kanso/themes/"
+
+  # Keep legacy images without redistribution evidence out of binary packages.
+  rm -f "${pkgdir}/usr/share/kanso/themes/catpuccin_mocha/"{spheresCatpuccin,vibrantTokyo}.jpg \
+        "${pkgdir}/usr/share/kanso/themes/liquid_glass/wp.png"
+  install -Dm644 "${src}/LICENSING.md" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSING.md"
+
+  # 2. Curated wallpapers (dereference internal symlinks so extracted files are self-contained).
+  install -dm755 "${pkgdir}/usr/share/kanso/wallpapers"
+  if [[ -d "${src}/assets/wallpapers" ]]; then
+    cp -aL "${src}/assets/wallpapers/." "${pkgdir}/usr/share/kanso/wallpapers/"
+  fi
+  # Preserve checkout-relative wallpaper links in the installed themes.
+  install -dm755 "${pkgdir}/usr/share/kanso/assets"
+  ln -s ../wallpapers "${pkgdir}/usr/share/kanso/assets/wallpapers"
+
+  # 3. Custom icon source assets and icon/theme renderers.
+  if [[ -d "${src}/assets/icons" ]]; then
+    install -dm755 "${pkgdir}/usr/share/kanso/icons"
+    cp -a "${src}/assets/icons/." "${pkgdir}/usr/share/kanso/icons/"
+  fi
+
+  install -dm755 "${pkgdir}/usr/lib/kanso/themes"
+  local renderer
+  for renderer in \
+    render_greeter_assets.py \
+    render_hyprlock.py \
+    login_clock.py \
+    login_style.py \
+    render_hyprshell.py \
+    render_icon_theme.py \
+    render_kdeglobals.py \
+    render_oh_my_posh.py \
+    render_qt6ct.py \
+    render_qt6ct_config.py \
+    render_qt6ct_stylesheet.py \
+    render_y2k_icons.py \
+    theme_engine.py \
+    kanso_paths.py \
+    wallpaper_colors.py \
+    wallpaper_media.py \
+    live_wallpaper.py \
+    cloud_style.py \
+    cloud_audio.py \
+    dot_style.py \
+    sea_glass.py \
+    y2k_style.py \
+    qt_palette.py; do
+    if [[ -f "${src}/scripts/${renderer}" ]]; then
+      install -Dm644 "${src}/scripts/${renderer}" "${pkgdir}/usr/lib/kanso/themes/${renderer}"
+    fi
+  done
+
+  # 4. Brand assets (assets/brand/) and system logo for os-release LOGO=kanso.
+  install -dm755 "${pkgdir}/usr/share/kanso/brand"
+  if [[ -d "${src}/assets/brand" ]]; then
+    cp -a "${src}/assets/brand/." "${pkgdir}/usr/share/kanso/brand/"
+  fi
+  if [[ -f "${src}/assets/brand/kanso-logo.svg" ]]; then
+    install -Dm644 "${src}/assets/brand/kanso-logo.svg" \
+      "${pkgdir}/usr/share/pixmaps/kanso.svg"
+    install -Dm644 "${src}/assets/brand/kanso-logo.svg" \
+      "${pkgdir}/usr/share/icons/hicolor/scalable/apps/kanso.svg"
+  fi
+  if [[ -f "${src}/assets/brand/kanso-logo-symbolic.svg" ]]; then
+    install -Dm644 "${src}/assets/brand/kanso-logo-symbolic.svg" \
+      "${pkgdir}/usr/share/icons/hicolor/scalable/apps/kanso-symbolic.svg"
+  fi
+
+  chmod -R u+rwX,go+rX,go-w "${pkgdir}"
+}

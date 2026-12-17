@@ -1,0 +1,9 @@
+[Unit]
+Description=Optional live desktop wallpaper
+PartOf=kanso-desktop-session.target
+After=kanso-shell.service
+
+[Service]
+Type=simple
+ExecStart=python %h/.local/share/kanso/source/scripts/live_wallpaper.py run
+TimeoutStopSec=6
