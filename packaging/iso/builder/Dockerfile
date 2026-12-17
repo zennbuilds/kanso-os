@@ -1,6 +1,6 @@
 # Pinned Arch Linux container for isolated, reproducible Kanso OS ISO builds.
 # Host system files and packages are never modified.
-ARG ARCH_BASE_IMAGE=archlinux:base-20260201.0.478921
+ARG ARCH_BASE_IMAGE=archlinux:base
 FROM ${ARCH_BASE_IMAGE}
 
 ENV LANG=C.UTF-8 \
