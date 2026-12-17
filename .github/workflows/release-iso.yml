@@ -113,6 +113,7 @@ jobs:
             [[ -n "$grip" ]] || continue
             printf '%s\n' "$KANSO_GPG_PASSPHRASE" | "$preset_bin" --preset "$grip"
           done < <(gpg --list-secret-keys --with-keygrip --with-colons | awk -F: '/^grp:/ {print $10}')
+          printf 'kanso-sign-check\n' | gpg --batch --yes --detach-sign --local-user "${fpr}" -o /dev/null
 
       - name: Build [kanso] Arch packages
         run: |

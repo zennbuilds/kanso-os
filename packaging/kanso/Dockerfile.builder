@@ -11,9 +11,13 @@ RUN pacman -Syu --noconfirm --needed \
         hyprland \
         hyprutils \
         libglvnd \
+        pango \
         pixman \
         pkgconf \
         python \
+        python-cairo \
+        python-gobject \
+        python-pillow \
         rust \
         wayland \
         wayland-protocols \
