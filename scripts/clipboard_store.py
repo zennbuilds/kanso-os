@@ -70,6 +70,8 @@ SENSITIVE_MIME_TYPES = frozenset({
     "application/x-password",
     "text/x-password",
     "application/x-keepass",
+    "application/x-pem-file",
+    "application/pkcs8",
 })
 
 PRIVATE_WINDOW_TITLE_TOKENS = (
@@ -104,7 +106,8 @@ COLOR_VALUE_RE = re.compile(r"^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$")
 
 # High-confidence secret detectors (tuned for low false positives).
 PEM_PRIVATE_KEY_RE = re.compile(
-    r"-----BEGIN\s+(?:[A-Z0-9]+\s+)*PRIVATE KEY-----",
+    r"(?:-----BEGIN\s+(?:[A-Z0-9-]+\s+)*(?:PRIVATE|SECRET)\s+(?:SUB)?KEY(?:\s+BLOCK)?-----"
+    r"|PuTTY-User-Key-File-[23]:)",
     re.IGNORECASE,
 )
 API_TOKEN_PATTERNS = (
@@ -113,7 +116,7 @@ API_TOKEN_PATTERNS = (
     re.compile(r"\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b"),
     re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\b"),
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{30,}\b"),
-    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
     re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"),
     re.compile(r"\bya29\.[0-9A-Za-z_-]{20,}\b"),
     re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b"),
@@ -136,7 +139,7 @@ CREDENTIAL_URL_RE = re.compile(
 BITCOIN_WIF_RE = re.compile(r"^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$")
 BIP32_PRIV_RE = re.compile(r"^(?:xprv|yprv|zprv|tprv)[1-9A-HJ-NP-Za-km-z]{100,112}$")
 NOSTR_NSEC_RE = re.compile(r"^nsec1[023456789acdefghjklmnpqrstuvwxyz]{58}$")
-AGE_SECRET_RE = re.compile(r"^AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}$")
+AGE_SECRET_RE = re.compile(r"\bAGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}\b")
 EVM_HEX_KEY_RE = re.compile(r"^(?:0x)?([0-9a-fA-F]{64})$")
 SOLANA_B58_KEY_RE = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{87,88}$")
 ENV_SECRET_RE = re.compile(
@@ -424,7 +427,7 @@ def detect_secret_text(text: str) -> str | None:
     if not stripped:
         return None
 
-    if PEM_PRIVATE_KEY_RE.search(stripped):
+    if PEM_PRIVATE_KEY_RE.search(stripped) or AGE_SECRET_RE.search(stripped):
         return "private_key"
     for pattern in API_TOKEN_PATTERNS:
         if pattern.search(stripped):
@@ -439,7 +442,7 @@ def detect_secret_text(text: str) -> str | None:
             return "credential_url"
         if BITCOIN_WIF_RE.fullmatch(stripped) or BIP32_PRIV_RE.fullmatch(stripped):
             return "crypto_key"
-        if NOSTR_NSEC_RE.fullmatch(stripped) or AGE_SECRET_RE.fullmatch(stripped):
+        if NOSTR_NSEC_RE.fullmatch(stripped):
             return "private_key"
         hex_match = EVM_HEX_KEY_RE.fullmatch(stripped)
         if hex_match and len(set(hex_match.group(1).lower())) >= 6:
@@ -836,12 +839,23 @@ class ClipboardStore:
 
     def load_history(self) -> None:
         loaded = self._load_items_file(self.history_path, pinned=False, limit=self.max_entries)
+        filter_secrets = bool(self.settings.get("filter_secrets", True))
+        scrubbed = False
         with self._lock:
             pinned = [item for item in self._items if item.pinned]
             seen_digests = {item.digest for item in pinned}
-            filtered = [item for item in loaded if item.digest not in seen_digests]
+            filtered: list[ClipboardItem] = []
+            for item in loaded:
+                if item.digest in seen_digests:
+                    continue
+                if filter_secrets and not item.mime.startswith("image/") and detect_secret_text(item.full_text) is not None:
+                    scrubbed = True
+                    continue
+                filtered.append(item)
             self._items = pinned + filtered
             self._enforce_limits()
+            if scrubbed:
+                self._save_history_locked()
 
     @staticmethod
     def _write_items_file(path: Path | None, items: list[ClipboardItem], *, max_image_bytes: int) -> None:

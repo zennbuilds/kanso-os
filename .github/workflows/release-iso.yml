@@ -1,15 +1,13 @@
 name: Build & Release ISO
 
 on:
+  push:
+    tags:
+      - "v*"
   workflow_dispatch:
     inputs:
-      publish:
-        description: "Sign packages, publish to GitHub Releases, and upload ISO to Cloudflare R2 (requires 'release' environment secrets)"
-        type: boolean
-        required: true
-        default: false
       version_override:
-        description: "Optional ISO/release version override (defaults to VERSION file)"
+        description: "Optional version label for a dry-run ISO test build (never publishes)"
         type: string
         required: false
         default: ""
@@ -26,12 +24,14 @@ jobs:
     name: Build packages & ISO
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    environment: ${{ inputs.publish && 'release' || '' }}
+    environment: ${{ github.event_name == 'push' && 'release' || '' }}
     permissions:
       contents: write
+    env:
+      IS_RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     steps:
-      - name: Fail fast if publish secrets are missing
-        if: ${{ inputs.publish }}
+      - name: Fail fast if release secrets are missing
+        if: ${{ env.IS_RELEASE == 'true' }}
         env:
           KANSO_GPG_PRIVATE_KEY: ${{ secrets.KANSO_GPG_PRIVATE_KEY }}
           KANSO_GPG_PASSPHRASE: ${{ secrets.KANSO_GPG_PASSPHRASE }}
@@ -45,7 +45,7 @@ jobs:
             [[ -n "${!var:-}" ]] || missing+=("$var")
           done
           if (( ${#missing[@]} > 0 )); then
-            printf 'ERROR: publish=true requires these GitHub Environment (release) secrets: %s\n' "${missing[*]}" >&2
+            printf 'ERROR: tagged releases require these GitHub Environment (release) secrets: %s\n' "${missing[*]}" >&2
             exit 1
           fi
 
@@ -61,20 +61,36 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Resolve build version
+      - name: Resolve and validate build version
         id: meta
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION_OVERRIDE: ${{ inputs.version_override }}
         run: |
-          ver="${VERSION_OVERRIDE:-$(tr -d '[:space:]' < VERSION)}"
+          file_ver="$(tr -d '[:space:]' < VERSION)"
+          if [[ "${IS_RELEASE}" == "true" ]]; then
+            tag="${GITHUB_REF_NAME}"
+            expected_tag="v${file_ver}"
+            if [[ "${tag}" != "${expected_tag}" ]]; then
+              printf 'ERROR: tag %s does not match VERSION (%s -> expected %s)\n' "${tag}" "${file_ver}" "${expected_tag}" >&2
+              exit 1
+            fi
+            if gh release view "${tag}" >/dev/null 2>&1; then
+              printf 'ERROR: GitHub Release %s already exists; bump VERSION for a new release\n' "${tag}" >&2
+              exit 1
+            fi
+            ver="${file_ver}"
+          else
+            ver="${VERSION_OVERRIDE:-${file_ver}}"
+          fi
           echo "version=${ver}" >> "$GITHUB_OUTPUT"
-          echo "Building Kanso OS ${ver} (publish=${{ inputs.publish }})"
+          echo "Building Kanso OS ${ver} (release=${IS_RELEASE})"
 
       - name: Fetch and verify curated 4K wallpapers
         run: python3 scripts/fetch_wallpapers.py
 
       - name: Import GPG signing key (release mode)
-        if: ${{ inputs.publish }}
+        if: ${{ env.IS_RELEASE == 'true' }}
         env:
           KANSO_GPG_PRIVATE_KEY: ${{ secrets.KANSO_GPG_PRIVATE_KEY }}
           KANSO_GPG_PASSPHRASE: ${{ secrets.KANSO_GPG_PASSPHRASE }}
@@ -96,13 +112,16 @@ jobs:
 
       - name: Build [kanso] Arch packages
         run: |
+          docker build -t kanso-pkg-builder:latest -f packaging/kanso/Dockerfile.builder packaging/kanso
           mkdir -p dist/repo
-          if [[ "${{ inputs.publish }}" == "true" ]]; then
+          if [[ "${IS_RELEASE}" == "true" ]]; then
             python3 scripts/packaging/build_repo.py \
+              --image kanso-pkg-builder:latest \
               --output-dir dist/repo \
               --gpg-key "${GPG_KEY_FPR}"
           else
             python3 scripts/packaging/build_repo.py \
+              --image kanso-pkg-builder:latest \
               --output-dir dist/repo
           fi
           ls -lh dist/repo/x86_64/
@@ -133,24 +152,88 @@ jobs:
           retention-days: 14
 
       - name: Publish signed packages to GitHub Release
-        if: ${{ inputs.publish }}
+        if: ${{ env.IS_RELEASE == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ steps.meta.outputs.version }}
+          VER: ${{ steps.meta.outputs.version }}
         run: |
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "Kanso OS ${{ steps.meta.outputs.version }}" --notes "Kanso OS ${{ steps.meta.outputs.version }} signed Arch packages."
+          release_args=(--title "Kanso OS ${VER}" --generate-notes)
+          if [[ "${VER}" == *-* ]]; then
+            release_args+=(--prerelease)
           fi
-          gh release upload "$TAG" dist/repo/x86_64/*.pkg.tar.zst dist/repo/x86_64/*.pkg.tar.zst.sig dist/iso/*.sha256 --clobber
+          gh release create "$TAG" "${release_args[@]}"
+          gh release upload "$TAG" \
+            dist/repo/x86_64/*.pkg.tar.zst \
+            dist/repo/x86_64/*.pkg.tar.zst.sig \
+            dist/iso/*.sha256
 
-      - name: Upload ISO and SHA-256 to Cloudflare R2
-        if: ${{ inputs.publish }}
+      - name: Upload ISO and SHA-256 to Cloudflare R2 (keep strictly under 10 GB)
+        if: ${{ env.IS_RELEASE == 'true' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          ISO_PATH: dist/iso/kanso-os-${{ steps.meta.outputs.version }}-x86_64.iso
         run: |
-          iso="dist/iso/kanso-os-${{ steps.meta.outputs.version }}-x86_64.iso"
-          aws s3 cp "$iso" "s3://${R2_BUCKET}/$(basename "$iso")" --endpoint-url "$R2_ENDPOINT"
-          aws s3 cp "${iso}.sha256" "s3://${R2_BUCKET}/$(basename "${iso}.sha256")" --endpoint-url "$R2_ENDPOINT"
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          MAX_BUCKET_BYTES = 9_500_000_000  # 9.5 GB hard ceiling (0.5 GB buffer under R2's 10 GB free tier)
+          endpoint = os.environ["R2_ENDPOINT"]
+          bucket = os.environ["R2_BUCKET"]
+          iso = Path(os.environ["ISO_PATH"])
+          sha = Path(f"{iso}.sha256")
+          new_bytes = iso.stat().st_size + sha.stat().st_size
+
+          if new_bytes > MAX_BUCKET_BYTES:
+              sys.exit(f"ERROR: new ISO + sha256 is {new_bytes / 1e9:.2f} GB, exceeding {MAX_BUCKET_BYTES / 1e9:.1f} GB R2 free-tier guard")
+
+          def aws(*args: str) -> str:
+              res = subprocess.run(
+                  ["aws", *args, "--endpoint-url", endpoint],
+                  check=True,
+                  capture_output=True,
+                  text=True,
+              )
+              return res.stdout
+
+          # 1. Abort stale incomplete multipart uploads (R2 counts them toward storage).
+          mp_out = aws("s3api", "list-multipart-uploads", "--bucket", bucket, "--output", "json")
+          for upload in json.loads(mp_out or "{}").get("Uploads") or []:
+              aws(
+                  "s3api", "abort-multipart-upload",
+                  "--bucket", bucket,
+                  "--key", upload["Key"],
+                  "--upload-id", upload["UploadId"],
+              )
+
+          # 2. Remove previous ISOs before uploading so two ISOs never coexist in R2.
+          obj_out = aws("s3api", "list-objects-v2", "--bucket", bucket, "--output", "json")
+          remaining_bytes = 0
+          for obj in json.loads(obj_out or "{}").get("Contents") or []:
+              key = obj["Key"]
+              size = int(obj.get("Size", 0))
+              if key.startswith("kanso-os-") and (key.endswith(".iso") or key.endswith(".iso.sha256")):
+                  print(f"Deleting previous R2 release artifact: {key} ({size / 1e9:.2f} GB)")
+                  aws("s3api", "delete-object", "--bucket", bucket, "--key", key)
+              else:
+                  remaining_bytes += size
+
+          projected = remaining_bytes + new_bytes
+          print(f"Projected R2 bucket total: {projected / 1e9:.2f} GB / {MAX_BUCKET_BYTES / 1e9:.1f} GB ceiling")
+          if projected > MAX_BUCKET_BYTES:
+              sys.exit(f"ERROR: projected R2 bucket usage ({projected / 1e9:.2f} GB) exceeds free-tier guard")
+
+          # 3. Upload the new ISO and checksum.
+          for path in (iso, sha):
+              subprocess.run(
+                  ["aws", "s3", "cp", str(path), f"s3://{bucket}/{path.name}", "--endpoint-url", endpoint],
+                  check=True,
+              )
+          PY

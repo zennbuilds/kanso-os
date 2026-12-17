@@ -367,6 +367,8 @@ def build_plan(
     arch_dir = output_dir / arch
     db_path = arch_dir / f"{REPO_NAME}.db.tar.zst"
 
+    host_uid = os.getuid()
+    host_gid = os.getgid()
     steps: list[dict[str, Any]] = []
     for pkg in packages:
         pkg_dir = packaging_root / pkg
@@ -376,7 +378,7 @@ def build_plan(
             "--rm",
             "--security-opt=no-new-privileges",
             # Optional container network (e.g. "host" on LANs where Docker
-            # bridge DNS does not resolve; see docs/validation records).
+            # bridge DNS does not resolve).
             *([f"--network={network}"] if network else []),
             "--mount",
             f"type=bind,source={REPO_ROOT},target=/src,readonly",
@@ -388,6 +390,10 @@ def build_plan(
             "KANSO_SRC_ROOT=/src",
             "--env",
             "PKGDEST=/out",
+            "--env",
+            f"HOST_UID={host_uid}",
+            "--env",
+            f"HOST_GID={host_gid}",
             image,
             "bash",
             "-euo",
@@ -406,7 +412,8 @@ def build_plan(
                 # needs the real libraries; only makepkg's install/check
                 # step is skipped).
                 "su - builder -c 'cd /tmp/build && KANSO_SRC_ROOT=/src PKGDEST=/out "
-                "makepkg --noconfirm --cleanbuild --nodeps'"
+                "makepkg --noconfirm --cleanbuild --nodeps'; "
+                'chown -R "${HOST_UID}:${HOST_GID}" /out'
             ),
         ]
         steps.append({"package": pkg, "command": container_cmd})
@@ -462,6 +469,8 @@ def materialize_static_repo(
     gpg_key: str | None = None,
     repo_url: str = DEFAULT_R2_BASE_URL,
     repo_add_bin: str = "repo-add",
+    runtime: str | None = None,
+    image: str | None = None,
 ) -> dict[str, Any]:
     """Run repo-add and materialize regular-file DB aliases for Cloudflare R2."""
     repo_arch_dir.mkdir(parents=True, exist_ok=True)
@@ -479,12 +488,53 @@ def materialize_static_repo(
             )
 
     db_tar = repo_arch_dir / f"{repo_name}.db.tar.zst"
-    cmd = [repo_add_bin]
-    if gpg_key:
-        cmd.extend(["--sign", "--key", gpg_key])
-    cmd.append(str(db_tar))
-    cmd.extend(str(p) for p in pkg_files)
-    subprocess.run(cmd, check=True)
+    files_tar = repo_arch_dir / f"{repo_name}.files.tar.zst"
+    if shutil.which(repo_add_bin):
+        cmd = [repo_add_bin]
+        if gpg_key:
+            cmd.extend(["--sign", "--key", gpg_key])
+        cmd.append(str(db_tar))
+        cmd.extend(str(p) for p in pkg_files)
+        subprocess.run(cmd, check=True)
+    elif runtime and image and shutil.which(runtime):
+        # Non-Arch hosts (e.g. Ubuntu CI runners): run repo-add in the Arch
+        # builder container (which embeds existing .pkg.tar.zst.sig entries),
+        # then sign the generated DB archives on the host so private keys never
+        # enter Docker.
+        abs_out = repo_arch_dir.resolve()
+        host_uid = os.getuid()
+        host_gid = os.getgid()
+        container_pkgs = [f"/out/{p.name}" for p in pkg_files]
+        subprocess.run(
+            [
+                runtime,
+                "run",
+                "--rm",
+                "--security-opt=no-new-privileges",
+                "--mount",
+                f"type=bind,source={abs_out},target=/out",
+                image,
+                "bash",
+                "-euo",
+                "pipefail",
+                "-c",
+                f'repo-add "/out/{db_tar.name}" "$@" && chown -R {host_uid}:{host_gid} /out',
+                "--",
+                *container_pkgs,
+            ],
+            check=True,
+        )
+        if gpg_key:
+            for archive in (db_tar, files_tar):
+                if archive.is_file():
+                    subprocess.run(
+                        ["gpg", "--batch", "--yes", "--detach-sign", "--local-user", gpg_key, str(archive)],
+                        check=True,
+                    )
+    else:
+        raise RuntimeError(
+            f"'{repo_add_bin}' is not installed and no container fallback is available."
+        )
 
     # Cloudflare R2 / S3 static buckets do not preserve POSIX symlinks created by repo-add.
     # Materialize kanso.db and kanso.files (plus .sig) as regular file copies.
@@ -580,6 +630,8 @@ def run_container_builds(plan: dict[str, Any]) -> dict[str, Any]:
         repo_name=plan["repo_name"],
         gpg_key=plan["gpg_key"],
         repo_url=plan["repo_url"].rsplit("/", 1)[0],
+        runtime=runtime,
+        image=plan["image"],
     )
 
 

@@ -188,9 +188,15 @@ class SecretDetectionTests(unittest.TestCase):
     def test_detects_high_confidence_secrets_and_wallet_keys(self):
         secrets = {
             "pem": "-----BEGIN OPENSSH PRIVATE KEY-----\nabc123\n-----END OPENSSH PRIVATE KEY-----",
+            "pgp_private": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlQVYBGexample\n-----END PGP PRIVATE KEY BLOCK-----",
+            "pgp_secret": "-----BEGIN PGP SECRET KEY BLOCK-----\n\nlQVYBGexample\n-----END PGP SECRET KEY BLOCK-----",
+            "pgp_subkey": "-----BEGIN PGP PRIVATE SUBKEY BLOCK-----\n\nlQVYBGexample\n-----END PGP PRIVATE SUBKEY BLOCK-----",
+            "hyphenated_pem": "-----BEGIN ML-DSA-65 PRIVATE KEY-----\nabc123\n-----END ML-DSA-65 PRIVATE KEY-----",
+            "putty_ppk": "PuTTY-User-Key-File-3: ssh-ed25519\nEncryption: none\nPublic-Lines: 2",
             "openai": "sk-proj-abcdefghijklmnopqrstuvwxyz1234567890",
             "github": "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8",
             "aws": "AKIAIOSFODNN7EXAMPLE",
+            "aws_sts": "ASIAIOSFODNN7EXAMPLE",
             "jwt": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
             "bearer": "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456",
             "db_url": "postgresql://admin:s3cr3tP4ss@db.example.com:5432/prod",
@@ -199,6 +205,7 @@ class SecretDetectionTests(unittest.TestCase):
             "btc_wif": "5HueCGU8rMjxEXxiPuD5BDku4MkFqeZyd4dZ1jvhTVqvbTLvyTJ",
             "nostr": "nsec1" + "q" * 58,
             "age": "AGE-SECRET-KEY-1" + "Q" * 58,
+            "age_keygen": "# created: 2026-01-01T00:00:00Z\n# public key: age1example\nAGE-SECRET-KEY-1" + "Q" * 58,
             "bip39_12": "abandon ability able about above absent absorb abstract absurd abuse access accident",
             "bip39_numbered": "\n".join(
                 f"{i}. {w}"
@@ -227,6 +234,10 @@ class SecretDetectionTests(unittest.TestCase):
             "The quick brown fox jumps over the lazy dog in a park.",  # normal 12-word sentence
             "API_KEY=<your_api_key_here>",
             "0x" + "0" * 64,
+            "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmQINBFexample\n-----END PGP PUBLIC KEY BLOCK-----",
+            "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A\n-----END PUBLIC KEY-----",
+            "-----BEGIN CERTIFICATE-----\nMIIDXTCCAkWgAwIBAgIJAJC1HiIAZAiU\n-----END CERTIFICATE-----",
+            "-----BEGIN PGP SIGNATURE-----\n\niQIzBAEBCAAdFiEEexample\n-----END PGP SIGNATURE-----",
         ]
         for value in benign:
             with self.subTest(value=value):
@@ -315,6 +326,52 @@ class ClipboardWatcherTests(unittest.TestCase):
         self.assertEqual([item.full_text for item in store.entries()], ["hello clipboard"])
         self.assertEqual(scheduled, [(2, 45)])
         notify.assert_called_once_with(45)
+
+    def test_watcher_skips_pgp_private_key_block_and_persisted_load_scrubs_secrets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state_dir = Path(tmp) / "state"
+            pins_path = state_dir / "clipboard-pins.json"
+            history_path = state_dir / "clipboard-history.json"
+            pgp_key = (
+                b"-----BEGIN PGP PRIVATE KEY BLOCK-----\n\n"
+                b"lQVYBGexamplepayload\n"
+                b"-----END PGP PRIVATE KEY BLOCK-----\n"
+            )
+
+            store = clipboard_store.ClipboardStore(
+                pins_path=pins_path,
+                history_path=history_path,
+                settings={"filter_secrets": True, "persist_history": True},
+            )
+            watcher = clipboard_picker.ClipboardWatcher(store, on_change=lambda: None)
+            with (
+                patch.object(clipboard_picker, "active_hyprland_window", return_value={"class": "kitty", "title": "shell"}),
+                patch.object(clipboard_picker, "read_clipboard_types", return_value=["text/plain;charset=utf-8"]),
+                patch.object(clipboard_picker, "read_clipboard_payload", return_value=pgp_key),
+                patch.object(clipboard_picker, "notify_secret_skipped") as notify,
+            ):
+                watcher.handle_event("data")
+
+            self.assertEqual(store.entries(), [])
+            notify.assert_called_once_with(0)
+
+            # Simulate a previously persisted history file containing a PGP private key and normal text.
+            legacy = clipboard_store.ClipboardStore(
+                pins_path=pins_path,
+                history_path=history_path,
+                settings={"filter_secrets": False, "persist_history": True},
+            )
+            legacy.add_entry(b"normal note", "text/plain;charset=utf-8")
+            legacy.add_entry(pgp_key, "text/plain;charset=utf-8")
+            self.assertEqual(len(legacy.entries()), 2)
+
+            reloaded = clipboard_store.ClipboardStore(
+                pins_path=pins_path,
+                history_path=history_path,
+                settings={"filter_secrets": True, "persist_history": True},
+            )
+            self.assertEqual([item.full_text for item in reloaded.entries()], ["normal note"])
+            self.assertNotIn("PRIVATE KEY", history_path.read_text(encoding="utf-8"))
 
 
 class ClipboardPickerBehaviorTests(unittest.TestCase):
