@@ -3,7 +3,7 @@
 
 pkgname=kanso-plymouth
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='Zero-delay geometric Kanso OS Plymouth boot splash theme and configuration drop-in'
 arch=('any')
 url='https://github.com/zennbuilds/kanso-os'

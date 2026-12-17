@@ -4,7 +4,7 @@
 
 pkgname=kanso-meta
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='Kanso OS desktop metapackage (all kanso-* components and curated Arch runtime dependencies)'
 arch=('any')
 url='https://github.com/zennbuilds/kanso-os'

@@ -4,6 +4,8 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] - 2026-12-17
+
 - Fix clipboard secret filter missing armored PGP private keys (`-----BEGIN PGP PRIVATE KEY BLOCK-----`), PuTTY `.ppk` private keys, hyphenated PEM headers, and multi-line `age-keygen` output, and scrub newly detected secrets when reloading persisted clipboard history.
 - Add transactional Kanso OS update engine (`scripts/kanso_update.py`, `scripts/kanso_migrations.py`, enhanced `kanso_pkg_helper.py`, `system_update.sh`, `kanso update` flags) with pre-flight disk/boot/battery/pacman-lock/signature checks, atomic update journaling, Limine-synced Btrfs pre-update snapshots, WKD keyring-timer pausing, keyring-first phased upgrades, `systemd-run --scope` isolation, automatic `/boot` initramfs verification/repair, and idempotent post-update migrations.
 - Move 4K wallpapers and live loops out of Git into `zennbuilds/kanso-wallpapers` (`packages/wallpapers.json`, `scripts/fetch_wallpapers.py`, `make wallpapers`), unify battery helper paths under `/usr/lib/kanso/libexec/` and `/var/lib/kanso/`, and deduplicate shared theme fonts via symlinks.

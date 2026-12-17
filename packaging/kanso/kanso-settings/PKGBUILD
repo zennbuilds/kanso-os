@@ -3,7 +3,7 @@
 
 pkgname=kanso-settings
 pkgver=0.1.0
-pkgrel=3
+pkgrel=4
 pkgdesc='Kanso OS Settings application, desktop backend, system helpers, and Polkit rules'
 arch=('any')
 url='https://github.com/zennbuilds/kanso-os'

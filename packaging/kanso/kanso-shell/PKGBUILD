@@ -3,7 +3,7 @@
 
 pkgname=kanso-shell
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='Native GTK4 + gtk4-layer-shell desktop shell for Kanso OS'
 arch=('x86_64')
 url='https://github.com/zennbuilds/kanso-os'

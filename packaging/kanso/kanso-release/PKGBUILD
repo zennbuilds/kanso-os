@@ -3,7 +3,7 @@
 
 pkgname=kanso-release
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='Kanso OS system identification files (os-release and lsb-release)'
 arch=('any')
 url='https://github.com/zennbuilds/kanso-os'
@@ -18,8 +18,8 @@ source=(
   'kanso-release.hook'
 )
 sha256sums=(
-  'ed314f042905f046fa7223bfcc9af5ee3b127af6644bbb821c969a00dedac256'
-  'ae4ea827584c5888a6296dcba8c906ce8d395e667b47a423ed9ff00041d9aee6'
+  '915bc4167760f9a78dfa51affacc1b9eaab53cefe390e471a86b4fa1d854577e'
+  '836deb7e91e9fe7cf29302c1e7e7f79b3437d9be6a66b4cd361514445a9c9e86'
   'e77a68d1403c4c2bc09625b58c3b4103ed2d6e40c0f1e4f447f40f9e4b7daae1'
 )
 

@@ -3,7 +3,7 @@
 
 pkgname=kanso-material
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Native Hyprland glass material plugin and GTK4 client for Kanso OS'
 arch=('x86_64')
 url='https://github.com/zennbuilds/kanso-os'

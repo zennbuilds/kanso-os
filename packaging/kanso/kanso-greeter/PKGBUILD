@@ -3,7 +3,7 @@
 
 pkgname=kanso-greeter
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='GTK4 greetd login greeter and Wayland session launcher for Kanso OS'
 arch=('any')
 url='https://github.com/zennbuilds/kanso-os'
