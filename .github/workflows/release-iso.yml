@@ -30,11 +30,16 @@ jobs:
     env:
       IS_RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     steps:
-      - name: Fail fast if release secrets are missing
+      - name: Fail fast if release secrets or R2 access are invalid
         if: ${{ env.IS_RELEASE == 'true' }}
         env:
           KANSO_GPG_PRIVATE_KEY: ${{ secrets.KANSO_GPG_PRIVATE_KEY }}
           KANSO_GPG_PASSPHRASE: ${{ secrets.KANSO_GPG_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
@@ -48,6 +53,13 @@ jobs:
             printf 'ERROR: tagged releases require these GitHub Environment (release) secrets: %s\n' "${missing[*]}" >&2
             exit 1
           fi
+          endpoint="${R2_ENDPOINT%/}"
+          if [[ "${endpoint}" == */"${R2_BUCKET}" ]]; then
+            echo "Normalized bucket-scoped R2 endpoint by stripping trailing bucket suffix."
+            endpoint="${endpoint%/"${R2_BUCKET}"}"
+          fi
+          aws s3api list-objects-v2 --bucket "${R2_BUCKET}" --max-keys 1 --endpoint-url "${endpoint}" >/dev/null
+          echo "R2 preflight check OK."
 
       - name: Prepare runner disk and kernel modules for ISO build
         run: |
@@ -156,28 +168,14 @@ jobs:
             dist/repo/x86_64/kanso.files*
           retention-days: 14
 
-      - name: Publish signed packages to GitHub Release
-        if: ${{ env.IS_RELEASE == 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: v${{ steps.meta.outputs.version }}
-          VER: ${{ steps.meta.outputs.version }}
-        run: |
-          release_args=(--title "Kanso OS ${VER}" --generate-notes)
-          if [[ "${VER}" == *-* ]]; then
-            release_args+=(--prerelease)
-          fi
-          gh release create "$TAG" "${release_args[@]}"
-          gh release upload "$TAG" \
-            dist/repo/x86_64/*.pkg.tar.zst \
-            dist/repo/x86_64/*.pkg.tar.zst.sig \
-            dist/iso/*.sha256
-
       - name: Upload ISO and SHA-256 to Cloudflare R2 (keep strictly under 10 GB)
         if: ${{ env.IS_RELEASE == 'true' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           ISO_PATH: dist/iso/kanso-os-${{ steps.meta.outputs.version }}-x86_64.iso
@@ -190,8 +188,10 @@ jobs:
           from pathlib import Path
 
           MAX_BUCKET_BYTES = 9_500_000_000  # 9.5 GB hard ceiling (0.5 GB buffer under R2's 10 GB free tier)
-          endpoint = os.environ["R2_ENDPOINT"]
-          bucket = os.environ["R2_BUCKET"]
+          bucket = os.environ["R2_BUCKET"].strip()
+          endpoint = os.environ["R2_ENDPOINT"].strip().rstrip("/")
+          if endpoint.endswith(f"/{bucket}"):
+              endpoint = endpoint[: -(len(bucket) + 1)]
           iso = Path(os.environ["ISO_PATH"])
           sha = Path(f"{iso}.sha256")
           new_bytes = iso.stat().st_size + sha.stat().st_size
@@ -202,10 +202,15 @@ jobs:
           def aws(*args: str) -> str:
               res = subprocess.run(
                   ["aws", *args, "--endpoint-url", endpoint],
-                  check=True,
                   capture_output=True,
                   text=True,
               )
+              if res.returncode != 0:
+                  if res.stdout:
+                      sys.stderr.write(res.stdout)
+                  if res.stderr:
+                      sys.stderr.write(res.stderr)
+                  res.check_returncode()
               return res.stdout
 
           # 1. Abort stale incomplete multipart uploads (R2 counts them toward storage).
@@ -242,3 +247,20 @@ jobs:
                   check=True,
               )
           PY
+
+      - name: Publish signed packages to GitHub Release
+        if: ${{ env.IS_RELEASE == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.meta.outputs.version }}
+          VER: ${{ steps.meta.outputs.version }}
+        run: |
+          release_args=(--title "Kanso OS ${VER}" --generate-notes)
+          if [[ "${VER}" == *-* ]]; then
+            release_args+=(--prerelease)
+          fi
+          gh release create "$TAG" "${release_args[@]}"
+          gh release upload "$TAG" \
+            dist/repo/x86_64/*.pkg.tar.zst \
+            dist/repo/x86_64/*.pkg.tar.zst.sig \
+            dist/iso/*.sha256
