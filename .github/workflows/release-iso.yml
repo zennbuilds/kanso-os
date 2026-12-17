@@ -49,12 +49,16 @@ jobs:
             exit 1
           fi
 
-      - name: Free runner disk space for ISO build
+      - name: Prepare runner disk and kernel modules for ISO build
         run: |
+          sudo modprobe btrfs loop || true
           df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
-          docker system prune -af || true
-          df -h /
+          avail_gb=$(df --output=avail -BG / | tail -n 1 | tr -dc '0-9')
+          if (( avail_gb < 60 )); then
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
+            docker system prune -af || true
+            df -h /
+          fi
 
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

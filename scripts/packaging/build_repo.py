@@ -364,14 +364,17 @@ def build_plan(
     network: str | None = None,
 ) -> dict[str, Any]:
     resolved_runtime = detect_container_runtime(runtime)
-    arch_dir = output_dir / arch
+    resolved_output_dir = output_dir.resolve()
+    resolved_packaging_root = packaging_root.resolve()
+    resolved_repo_root = REPO_ROOT.resolve()
+    arch_dir = resolved_output_dir / arch
     db_path = arch_dir / f"{REPO_NAME}.db.tar.zst"
 
     host_uid = os.getuid()
     host_gid = os.getgid()
     steps: list[dict[str, Any]] = []
     for pkg in packages:
-        pkg_dir = packaging_root / pkg
+        pkg_dir = resolved_packaging_root / pkg
         container_cmd = [
             resolved_runtime,
             "run",
@@ -381,7 +384,7 @@ def build_plan(
             # bridge DNS does not resolve).
             *([f"--network={network}"] if network else []),
             "--mount",
-            f"type=bind,source={REPO_ROOT},target=/src,readonly",
+            f"type=bind,source={resolved_repo_root},target=/src,readonly",
             "--mount",
             f"type=bind,source={pkg_dir},target=/pkgbuild,readonly",
             "--mount",
@@ -429,7 +432,7 @@ def build_plan(
         "runtime": resolved_runtime,
         "network": network,
         "image": image,
-        "output_dir": str(output_dir),
+        "output_dir": str(resolved_output_dir),
         "repo_arch_dir": str(arch_dir),
         "repo_url": f"{repo_url.rstrip('/')}/{arch}",
         "gpg_signing": bool(gpg_key),
@@ -614,13 +617,18 @@ def run_container_builds(plan: dict[str, Any]) -> dict[str, Any]:
     repo_arch_dir = Path(plan["repo_arch_dir"])
     repo_arch_dir.mkdir(parents=True, exist_ok=True)
 
+    resolved_repo_root = REPO_ROOT.resolve()
     with tempfile.TemporaryDirectory(prefix="kanso-repo-src-") as tmp_dir:
         clean_src = Path(tmp_dir) / "kanso-src"
         _export_clean_source_tree(clean_src)
+        os.chmod(clean_src, 0o755)
 
         for step in plan["build_steps"]:
             cmd = [
-                arg.replace(f"source={REPO_ROOT},target=/src", f"source={clean_src},target=/src")
+                arg.replace(
+                    f"source={resolved_repo_root},target=/src",
+                    f"source={clean_src.resolve()},target=/src",
+                )
                 for arg in step["command"]
             ]
             subprocess.run(cmd, check=True)

@@ -243,8 +243,14 @@ class TestBuildRepoScript(unittest.TestCase):
     def test_build_plan_network_passthrough(self) -> None:
         plan = build_repo.build_plan(output_dir=Path("dist/kanso-repo"), network="host")
         self.assertEqual(plan["network"], "host")
+        self.assertTrue(Path(plan["output_dir"]).is_absolute())
+        self.assertTrue(Path(plan["repo_arch_dir"]).is_absolute())
         for step in plan["build_steps"]:
             self.assertIn("--network=host", step["command"])
+            for arg in step["command"]:
+                if arg.startswith("type=bind,source="):
+                    src_path = arg.split("source=", 1)[1].split(",", 1)[0]
+                    self.assertTrue(Path(src_path).is_absolute(), arg)
         default_plan = build_repo.build_plan(output_dir=Path("dist/kanso-repo"))
         self.assertIsNone(default_plan["network"])
         for step in default_plan["build_steps"]:
