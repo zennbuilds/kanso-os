@@ -23,20 +23,12 @@
 
 ## Why Kanso OS
 
-- **Feels like one system, not a pile of parts**: Shell, Settings, Store, notifications, lock screen, boot splash, and wallpapers share one visual language that adapts cleanly across themes and light/dark modes.
+- **Feels like one system, not a pile of parts**: A **fully custom Shell built from scratch**, Settings, Store, notifications, lock screen, boot splash, and wallpapers share one visual language that adapts cleanly across themes and light/dark modes.
+- **Useful, fully custom everyday apps**: Built-in clipboard history, a screenshot utility with OCR (Live Text), a clean wallpaper picker, a task manager, and encrypted backups — designed to match the rest of the desktop out of the box.
 - **Fast, quiet, and yours**: Zero ads, zero telemetry, zero bloatware. Tiling and keyboard shortcuts are there when you want speed; mouse, trackpad, and graphical Settings are there whenever you don't.
 - **Real Settings & Store**: Manage displays, Wi-Fi, Bluetooth, audio, power, backups, apps, local voice/AI tools, and system updates from clear graphical apps instead of editing config files.
 - **Safe, snapshot-backed updates**: Updates run pre-flight space, power, and signature checks, take an automatic bootable rollback snapshot before changing packages, and verify boot integrity before you restart.
 - **Try Live or Install**: Boot into a full live desktop without touching your drives, or install directly from the ISO. Supports both UEFI and legacy BIOS.
-- **Built for power users and automation**: One clean `kanso` CLI (`--json` supported) for inspecting status, running health checks, switching themes, and managing apps or updates.
-
-```bash
-kanso status                        # Version, active theme/mode, paths, services
-kanso doctor                        # Check themes, icons, preferences & configs
-kanso theme list                    # List built-in and custom themes
-kanso theme set sea_glass --mode dark
-kanso update --check                # Check signed system updates
-```
 
 ---
 

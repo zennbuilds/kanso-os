@@ -1,0 +1,156 @@
+name: Build & Release ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Sign packages, publish to GitHub Releases, and upload ISO to Cloudflare R2 (requires 'release' environment secrets)"
+        type: boolean
+        required: true
+        default: false
+      version_override:
+        description: "Optional ISO/release version override (defaults to VERSION file)"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-release-iso-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-iso:
+    name: Build packages & ISO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    environment: ${{ inputs.publish && 'release' || '' }}
+    permissions:
+      contents: write
+    steps:
+      - name: Fail fast if publish secrets are missing
+        if: ${{ inputs.publish }}
+        env:
+          KANSO_GPG_PRIVATE_KEY: ${{ secrets.KANSO_GPG_PRIVATE_KEY }}
+          KANSO_GPG_PASSPHRASE: ${{ secrets.KANSO_GPG_PASSPHRASE }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          missing=()
+          for var in KANSO_GPG_PRIVATE_KEY KANSO_GPG_PASSPHRASE R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_ENDPOINT R2_BUCKET; do
+            [[ -n "${!var:-}" ]] || missing+=("$var")
+          done
+          if (( ${#missing[@]} > 0 )); then
+            printf 'ERROR: publish=true requires these GitHub Environment (release) secrets: %s\n' "${missing[*]}" >&2
+            exit 1
+          fi
+
+      - name: Free runner disk space for ISO build
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
+          docker system prune -af || true
+          df -h /
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Resolve build version
+        id: meta
+        env:
+          VERSION_OVERRIDE: ${{ inputs.version_override }}
+        run: |
+          ver="${VERSION_OVERRIDE:-$(tr -d '[:space:]' < VERSION)}"
+          echo "version=${ver}" >> "$GITHUB_OUTPUT"
+          echo "Building Kanso OS ${ver} (publish=${{ inputs.publish }})"
+
+      - name: Fetch and verify curated 4K wallpapers
+        run: python3 scripts/fetch_wallpapers.py
+
+      - name: Import GPG signing key (release mode)
+        if: ${{ inputs.publish }}
+        env:
+          KANSO_GPG_PRIVATE_KEY: ${{ secrets.KANSO_GPG_PRIVATE_KEY }}
+          KANSO_GPG_PASSPHRASE: ${{ secrets.KANSO_GPG_PASSPHRASE }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/gnupg"
+          chmod 700 "${RUNNER_TEMP}/gnupg"
+          export GNUPGHOME="${RUNNER_TEMP}/gnupg"
+          printf 'allow-preset-passphrase\ndefault-cache-ttl 7200\nmax-cache-ttl 7200\n' > "${GNUPGHOME}/gpg-agent.conf"
+          gpgconf --launch gpg-agent
+          printf '%s\n' "$KANSO_GPG_PRIVATE_KEY" | gpg --batch --import
+          fpr=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')
+          echo "GPG_KEY_FPR=${fpr}" >> "$GITHUB_ENV"
+          echo "GNUPGHOME=${GNUPGHOME}" >> "$GITHUB_ENV"
+          preset_bin=$(command -v gpg-preset-passphrase || echo "/usr/lib/gnupg/gpg-preset-passphrase")
+          while IFS= read -r grip; do
+            [[ -n "$grip" ]] || continue
+            printf '%s\n' "$KANSO_GPG_PASSPHRASE" | "$preset_bin" --preset "$grip"
+          done < <(gpg --list-secret-keys --with-keygrip --with-colons | awk -F: '/^grp:/ {print $10}')
+
+      - name: Build [kanso] Arch packages
+        run: |
+          mkdir -p dist/repo
+          if [[ "${{ inputs.publish }}" == "true" ]]; then
+            python3 scripts/packaging/build_repo.py \
+              --output-dir dist/repo \
+              --gpg-key "${GPG_KEY_FPR}"
+          else
+            python3 scripts/packaging/build_repo.py \
+              --output-dir dist/repo
+          fi
+          ls -lh dist/repo/x86_64/
+
+      - name: Build offline Btrfs Kanso OS ISO
+        run: |
+          mkdir -p dist/iso dist/iso-stage
+          bash packaging/iso/builder/build-iso.sh \
+            --local-repo dist/repo/x86_64 \
+            --output-dir dist/iso \
+            --stage-dir dist/iso-stage \
+            --version "${{ steps.meta.outputs.version }}"
+          ls -lh dist/iso/
+
+      - name: Verify ISO and SHA-256 checksum
+        run: |
+          cd dist/iso
+          sha256sum -c "kanso-os-${{ steps.meta.outputs.version }}-x86_64.iso.sha256"
+
+      - name: Upload build checksums and package index artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: kanso-os-${{ steps.meta.outputs.version }}-manifests
+          path: |
+            dist/iso/*.sha256
+            dist/repo/x86_64/kanso.db*
+            dist/repo/x86_64/kanso.files*
+          retention-days: 14
+
+      - name: Publish signed packages to GitHub Release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.meta.outputs.version }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Kanso OS ${{ steps.meta.outputs.version }}" --notes "Kanso OS ${{ steps.meta.outputs.version }} signed Arch packages."
+          fi
+          gh release upload "$TAG" dist/repo/x86_64/*.pkg.tar.zst dist/repo/x86_64/*.pkg.tar.zst.sig dist/iso/*.sha256 --clobber
+
+      - name: Upload ISO and SHA-256 to Cloudflare R2
+        if: ${{ inputs.publish }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          iso="dist/iso/kanso-os-${{ steps.meta.outputs.version }}-x86_64.iso"
+          aws s3 cp "$iso" "s3://${R2_BUCKET}/$(basename "$iso")" --endpoint-url "$R2_ENDPOINT"
+          aws s3 cp "${iso}.sha256" "s3://${R2_BUCKET}/$(basename "${iso}.sha256")" --endpoint-url "$R2_ENDPOINT"

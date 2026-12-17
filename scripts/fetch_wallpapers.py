@@ -3,14 +3,48 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 from pathlib import Path
 import shutil
+import struct
 import sys
 import tarfile
 import tempfile
 import urllib.request
+import zlib
+
+# Minimal valid 64x36 2-frame animated WebP (loop=0, frame0 != frame1) for zero-dep CI stubs.
+_ANIMATED_WEBP_B64 = (
+    "UklGRuQAAABXRUJQVlA4WAoAAAACAAAAPwAAIwAAQU5JTQYAAAAAAAAAAABBTk1GWgAAAAAAAAAAAD8AACMAAHgAAAJWUDggQgAAAPAD"
+    "AJ0BKkAAJAA+bTabSaQjIqEiqACADYlpBigAAqbJ8a40hAwgTgAA/vk2z7ZO9L/cn5pc/zLRnyB4dh85ghAAAEFOTUZWAAAAAAAAAAAAPw"
+    "AAIwAAeAAAAFZQOCA+AAAAVAMAnQEqQAAkAD5tMpJJAioAANiWkGKAACpsnvpfN7g9wMAA/vd+L543mmj9DRp+Hyj+ZzHBwtzyjTAgAAA="
+)
+
+
+def _make_stdlib_png(width: int, height: int, rgb: tuple[int, int, int]) -> bytes:
+    """Build a valid uncompressed-filter RGB PNG using only Python stdlib (no Pillow required)."""
+    def _chunk(tag: bytes, payload: bytes) -> bytes:
+        body = tag + payload
+        return struct.pack(">I", len(payload)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+
+    r, g, b = rgb
+    row = b"\x00" + bytes((r, g, b)) * width
+    raw = zlib.compress(row * height, level=6)
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", raw) + _chunk(b"IEND", b"")
+
+
+def _make_stdlib_webp(name: str) -> bytes:
+    """Return a valid 2-frame animated WebP with a unique RIFF sub-chunk per filename."""
+    base = bytearray(base64.b64decode(_ANIMATED_WEBP_B64))
+    # Append a tiny ignored 'KANS' RIFF metadata chunk so each stub file has a distinct SHA-256.
+    tag = hashlib.sha256(name.encode("utf-8")).digest()[:8]
+    chunk = b"KANS" + struct.pack("<I", len(tag)) + tag
+    base.extend(chunk)
+    struct.pack_into("<I", base, 4, len(base) - 8)
+    return bytes(base)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = REPO_ROOT / "packages/wallpapers.json"
@@ -93,9 +127,7 @@ def fetch_wallpapers(
 
 
 def seed_test_stubs(dest: Path = DEFAULT_DEST, manifest_path: Path = DEFAULT_MANIFEST) -> int:
-    """Create tiny valid PNG/WebP placeholders for offline CI checks (never replaces real files)."""
-    from PIL import Image
-
+    """Create tiny valid PNG/WebP placeholders for offline CI checks (zero external deps)."""
     manifest = load_manifest(manifest_path)
     dest.mkdir(parents=True, exist_ok=True)
     created = 0
@@ -110,12 +142,9 @@ def seed_test_stubs(dest: Path = DEFAULT_DEST, manifest_path: Path = DEFAULT_MAN
         else:
             base_color = (12 + digest[0] % 35, 16 + digest[1] % 35, 22 + digest[2] % 35)
         if name.endswith(".webp"):
-            f1 = Image.new("RGB", (64, 36), base_color)
-            f2 = Image.new("RGB", (64, 36), (min(255, base_color[0] + 10), min(255, base_color[1] + 10), min(255, base_color[2] + 10)))
-            f1.save(target, format="WEBP", save_all=True, append_images=[f2], duration=120, loop=0)
+            target.write_bytes(_make_stdlib_webp(name))
         else:
-            img = Image.new("RGB", (64, 36), base_color)
-            img.save(target, format="PNG")
+            target.write_bytes(_make_stdlib_png(64, 36, base_color))
         created += 1
     return created
 
