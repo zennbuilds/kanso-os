@@ -5,7 +5,7 @@ local bin = home .. "/.local/bin"
 local path = os.getenv("PATH") or ""
 if path:sub(1, #bin + 1) ~= bin .. ":" then hl.env("PATH", bin .. ":" .. path) end
 hl.env("KANSO_TERMINAL", "kitty")
-hl.env("HYPRCURSOR_THEME", "rose-pine-hyprcursor")
+hl.env("HYPRCURSOR_THEME", "kanso-cursor")
 hl.env("XCURSOR_SIZE", "38")
 hl.env("HYPRCURSOR_SIZE", "38")
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")

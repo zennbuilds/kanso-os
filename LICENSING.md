@@ -5,6 +5,7 @@ The [MIT License](LICENSE) covers original Kanso OS software, scripts, packaging
 ## Artwork, Icons, and Fonts
 
 - **Kanso wallpapers**: Cleared Kanso wallpapers live under `assets/wallpapers/` (with theme symlinks under `themes/`).
+- **Kanso cursor**: The built-in monochrome Hyprcursor theme under `assets/cursors/kanso-cursor/` is original Kanso OS artwork licensed under the [MIT License](LICENSE).
 - **Kanso branding**: The Kanso OS name, logos, and marks under `assets/brand/` are project branding; please avoid implying official endorsement in forks or derivatives.
 - **Bundled fonts**: Fonts under `themes/*/fonts/` carry their own open licenses (such as SIL OFL 1.1 `OFL.txt`) beside each font file. Preserve those license files in any redistribution.
 - **Third-party icons**: Fluent and Phosphor shell icons retain their upstream MIT/NOTICE files under [assets/shell/icons/licenses/](assets/shell/icons/licenses/) and provenance in `assets/shell/icons/fluent-sources.json`. Optional WhiteSur icon packaging (`packaging/whitesur-icon-theme/`) is GPL-3.0-only and keeps upstream `COPYING` verbatim.

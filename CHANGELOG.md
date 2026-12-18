@@ -4,6 +4,8 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+- Ship original MIT-licensed monochrome `kanso-cursor` Hyprcursor theme (34 shapes, animated calm-glide `wait`/`progress`) in `kanso-themes` and set it as the default `HYPRCURSOR_THEME` (replacing the unshipped AUR `rose-pine-hyprcursor` reference).
+
 ## [0.1.0-beta.2] - 2026-12-17
 
 - Fix clipboard secret filter missing armored PGP private keys (`-----BEGIN PGP PRIVATE KEY BLOCK-----`), PuTTY `.ppk` private keys, hyphenated PEM headers, and multi-line `age-keygen` output, and scrub newly detected secrets when reloading persisted clipboard history.

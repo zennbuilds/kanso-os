@@ -102,5 +102,11 @@ package() {
       "${pkgdir}/usr/share/icons/hicolor/scalable/apps/kanso-symbolic.svg"
   fi
 
+  # 5. Built-in Kanso Hyprcursor theme (MIT, 34 shapes).
+  if [[ -d "${src}/assets/cursors/kanso-cursor" ]]; then
+    install -dm755 "${pkgdir}/usr/share/icons/kanso-cursor"
+    cp -a "${src}/assets/cursors/kanso-cursor/." "${pkgdir}/usr/share/icons/kanso-cursor/"
+  fi
+
   chmod -R u+rwX,go+rX,go-w "${pkgdir}"
 }

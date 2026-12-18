@@ -1,0 +1,4 @@
+name = kanso-cursor
+description = Calm, monochrome, minimalist Hyprcursor theme for Kanso OS
+version = 1.0.0
+cursors_directory = hyprcursors
