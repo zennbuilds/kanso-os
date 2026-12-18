@@ -27,24 +27,46 @@ class AgentLauncherTests(unittest.TestCase):
         self.assertEqual(agent_harnesses.HARNESSES.get('opencode'), 'OpenCode')
         self.assertNotIn('gemini', agent_harnesses.HARNESSES)
 
-    def test_only_detected_harnesses_are_searchable_as_agents(self):
-        entries = self.entries()
-        self.assertEqual([entry.harness for entry in entries], ['claude', 'codex'])
-        self.assertEqual({entry.app_id for entry in entries}, {'kanso-agent:codex', 'kanso-agent:claude'})
-        for entry in entries:
-            self.assertIn('agent', entry.searchable)
-            self.assertIn(entry.harness, entry.searchable)
-            self.assertIn('Terminal agent', entry.detail)
-            self.assertIsNone(entry.app)
-        with patch('gtk_menu.Gio.AppInfo.get_all', return_value=[]), \
-                patch('gtk_menu.Gio.DesktopAppInfo.new_from_filename', return_value=None), \
-                patch('agent_harnesses.available', return_value=[]):
-            self.assertEqual(load_applications(), [])
+    def test_launcher_excludes_cli_agents_and_noisy_system_utilities(self):
+        def fake_app(app_id: str, name: str, *, terminal: bool = False):
+            app = Mock()
+            app.get_id.return_value = app_id
+            app.get_display_name.return_value = name
+            app.get_name.return_value = name
+            app.should_show.return_value = True
+            app.get_description.return_value = ""
+            app.get_boolean.return_value = terminal
+            app.get_commandline.return_value = app_id
+            app.get_executable.return_value = app_id
+            return app
+
+        sample_apps = [
+            fake_app("firefox.desktop", "Mozilla Firefox"),
+            fake_app("org.kde.dolphin.desktop", "Dolphin"),
+            fake_app("org.neovim.nvim.desktop", "Neovim", terminal=True),
+            fake_app("qv4l2.desktop", "Qt V4L2 test Utility"),
+            fake_app("qvidcap.desktop", "Qt V4L2 video capture utility"),
+            fake_app("qt6ct.desktop", "Qt6 Settings"),
+            fake_app("kvantummanager.desktop", "Kvantum Manager"),
+            fake_app("htop.desktop", "Htop", terminal=True),
+            fake_app("vim.desktop", "Vim", terminal=True),
+            fake_app("r.desktop", "R", terminal=True),
+            fake_app("jconsole-java21-openjdk.desktop", "OpenJDK Java 21 Console"),
+            fake_app("jshell-java-openjdk.desktop", "OpenJDK Java 27 Shell", terminal=True),
+        ]
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(os.environ, {"XDG_DATA_HOME": tmp}), \
+                patch('gtk_menu.Gio.AppInfo.get_all', return_value=sample_apps), \
+                patch('gtk_menu.Gio.DesktopAppInfo.new_from_filename', return_value=None):
+            entries = load_applications()
+
+        ids = {entry.app_id for entry in entries}
+        self.assertEqual(ids, {"firefox.desktop", "org.kde.dolphin.desktop", "org.neovim.nvim.desktop"})
+        self.assertFalse(any(entry.app_id.startswith("kanso-agent:") for entry in entries))
 
     def test_preview_discovers_packaged_backup_without_installing_launcher_files(self):
         with tempfile.TemporaryDirectory() as tmp, \
                 patch('gtk_menu.Gio.AppInfo.get_all', return_value=[]), \
-                patch('agent_harnesses.available', return_value=[]), \
                 patch.dict(os.environ, {
                     'PATH': str(Path(__file__).resolve().parents[1] / 'configs/kanso/.local/bin'),
                     'XDG_DATA_HOME': tmp,
@@ -55,7 +77,12 @@ class AgentLauncherTests(unittest.TestCase):
         self.assertIn('org.kanso_os.Backup', backup.app.get_icon().get_names())
 
     def test_launcher_uses_the_existing_harness_launch_boundary(self):
-        entry = self.entries()[0]
+        from gtk_menu import ApplicationEntry
+        entry = ApplicationEntry(
+            app=None, app_id='kanso-agent:claude', name='Claude Code · agent',
+            detail='Terminal agent', searchable='claude agent', terminal=True,
+            commandline='claude', harness='claude',
+        )
         row = object()
         menu = Mock(rows={row: entry})
         with patch('agent_harnesses.launch') as launch:
@@ -65,7 +92,12 @@ class AgentLauncherTests(unittest.TestCase):
         menu.dismiss.assert_called_once()
 
     def test_removed_harness_reports_failure_without_dismissal_or_history(self):
-        entry = self.entries()[0]
+        from gtk_menu import ApplicationEntry
+        entry = ApplicationEntry(
+            app=None, app_id='kanso-agent:claude', name='Claude Code · agent',
+            detail='Terminal agent', searchable='claude agent', terminal=True,
+            commandline='claude', harness='claude',
+        )
         row = object()
         menu = Mock(rows={row: entry})
         with patch('agent_harnesses.shutil.which', return_value=None):
