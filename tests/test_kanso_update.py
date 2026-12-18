@@ -265,6 +265,61 @@ class TestUserMigrationsAndJournal(unittest.TestCase):
             second = kanso_migrations._mig_seed_default_mimeapps(home, state, dry_run=False)
             self.assertIn("already configured", second)
 
+    def test_retired_default_packages_detection_prompt_and_helper_boundary(self) -> None:
+        allowlist = kanso_pkg_helper.load_allowlist()
+        # Retired defaults are remove-only in Polkit helper: never installable as root.
+        self.assertEqual(
+            kanso_pkg_helper.validate_packages(["helix"], allowlist, action="remove"),
+            ["helix"],
+        )
+        with self.assertRaises(kanso_pkg_helper.PackageHelperError):
+            kanso_pkg_helper.validate_packages(["helix"], allowlist, action="install")
+
+        with tempfile.TemporaryDirectory(prefix="kanso-retired-test-") as tmp:
+            state = Path(tmp)
+
+            # Only unrequired dependencies (`pacman -Qtdq`) are offered.
+            def fake_orphans(argv):
+                self.assertEqual(list(argv), ["pacman", "-Qtdq"])
+                return subprocess.CompletedProcess(list(argv), 0, stdout="helix\nlibfoo\n", stderr="")
+
+            found = kanso_update.detect_retired_default_packages(state_dir=state, runner=fake_orphans)
+            self.assertEqual([item.package for item in found], ["helix"])
+
+            # Explicitly installed packages (not in -Qtdq) are never flagged.
+            def fake_no_orphans(argv):
+                return subprocess.CompletedProcess(list(argv), 1, stdout="", stderr="")
+
+            self.assertEqual(
+                kanso_update.detect_retired_default_packages(state_dir=state, runner=fake_no_orphans),
+                [],
+            )
+
+            # Enter (empty string) defaults to Keep and records dismissal so it won't ask again.
+            removed: list[list[str]] = []
+            outcome = kanso_update._prompt_retired_package_cleanup(
+                [{"package": "helix", "reason": "Replaced by Neovim"}],
+                state_dir=state,
+                input_fn=lambda _prompt: "",
+                remove_fn=lambda pkgs: removed.append(list(pkgs)),
+            )
+            self.assertEqual(outcome, "kept")
+            self.assertEqual(removed, [])
+            self.assertEqual(
+                kanso_update.detect_retired_default_packages(state_dir=state, runner=fake_orphans),
+                [],
+            )
+
+            # Answering 'y' invokes removal.
+            outcome_yes = kanso_update._prompt_retired_package_cleanup(
+                [{"package": "helix", "reason": "Replaced by Neovim"}],
+                state_dir=state,
+                input_fn=lambda _prompt: "y",
+                remove_fn=lambda pkgs: removed.append(list(pkgs)),
+            )
+            self.assertEqual(outcome_yes, "removed")
+            self.assertEqual(removed, [["helix"]])
+
 
 if __name__ == "__main__":
     unittest.main()

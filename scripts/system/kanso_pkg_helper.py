@@ -38,6 +38,14 @@ PROTECTED_REMOVE_PACKAGES = frozenset(
     }
 )
 
+# Retired former default packages that users may opt in to removing via
+# `kanso update` or Kanso Store (remove-only; never allowed for `install`).
+RETIRED_DEFAULT_REMOVE_PACKAGES = frozenset(
+    {
+        "helix",
+    }
+)
+
 
 class PackageHelperError(ValueError):
     """Raised when a privileged package request violates security policy."""
@@ -145,7 +153,10 @@ def validate_packages(
             raise PackageHelperError(f"Flags are forbidden in package arguments: {raw!r}")
         if not VALID_PKG_RE.fullmatch(raw):
             raise PackageHelperError(f"Invalid package name syntax: {raw!r}")
-        if raw not in allowlist:
+        allowed_for_action = (
+            allowlist | RETIRED_DEFAULT_REMOVE_PACKAGES if action == "remove" else allowlist
+        )
+        if raw not in allowed_for_action:
             raise PackageHelperError(
                 f"Package {raw!r} is not in the curated official Kanso Store allowlist "
                 "(arbitrary packages and Community AUR packages are refused as root)."

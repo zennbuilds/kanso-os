@@ -249,6 +249,7 @@ class OfficialUpdatesSnapshot:
     )
     error: str = ""
     interactive_check: InteractiveUpdateCheck | None = None
+    retired_defaults: list[dict[str, str]] = field(default_factory=list)
 
     @property
     def total_count(self) -> int:
@@ -264,6 +265,7 @@ class CommunityAurUpdatesSnapshot:
     trust_notice: str = COMMUNITY_AUR_HONESTY_BANNER
     error: str = ""
     interactive_check: InteractiveUpdateCheck | None = None
+    retired_defaults: list[dict[str, str]] = field(default_factory=list)
 
     @property
     def total_count(self) -> int:
@@ -2649,6 +2651,42 @@ class KansoStoreBackend:
             system_updates=system_updates,
             checked_at=now,
             btrfs_safety=safety,
+        )
+
+    def detect_retired_defaults(self) -> list[dict[str, str]]:
+        """Detect unused former default packages that the user may opt in to removing."""
+        if not self._which("pacman"):
+            return []
+        try:
+            import kanso_update
+
+            found = kanso_update.detect_retired_default_packages(
+                state_dir=self.paths.state_dir,
+                runner=lambda argv: self._runner(argv, timeout=15),
+                which=self._which,
+            )
+            return [asdict(item) for item in found]
+        except Exception:
+            return []
+
+    def dismiss_retired_defaults(self, packages: Sequence[str]) -> None:
+        import kanso_update
+
+        kanso_update.dismiss_retired_packages(packages, state_dir=self.paths.state_dir)
+
+    def remove_retired_packages(self, packages: Sequence[str]) -> ActionResult:
+        """Remove opted-in retired default packages through the Polkit helper."""
+        targets = [pkg for pkg in packages if pkg in kanso_pkg_helper.RETIRED_DEFAULT_REMOVE_PACKAGES]
+        if not targets:
+            raise StoreError("No valid retired default packages specified.")
+        details = self._run_pkg_helper("remove", targets)
+        return ActionResult(
+            ok=True,
+            target_id=",".join(targets),
+            action="remove-retired",
+            lane="pacman-curated",
+            message=f"Removed {', '.join(targets)}.",
+            details=details,
         )
 
     def check_community_aur_updates(self, *, opt_in: bool = False) -> CommunityAurUpdatesSnapshot:

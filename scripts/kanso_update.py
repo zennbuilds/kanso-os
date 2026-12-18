@@ -59,6 +59,25 @@ REBOOT_CRITICAL_PREFIXES = (
 
 
 @dataclass(frozen=True)
+class RetiredDefaultPackage:
+    package: str
+    since_version: str
+    reason: str
+
+
+# Former default packages dropped from kanso-meta. Offered for optional removal
+# (default: Keep) ONLY when pacman confirms they were installed as dependencies
+# and nothing else requires them (`pacman -Qtdq`).
+RETIRED_DEFAULT_PACKAGES: tuple[RetiredDefaultPackage, ...] = (
+    RetiredDefaultPackage(
+        package="helix",
+        since_version="0.1.1",
+        reason="Replaced by Neovim as the default terminal editor",
+    ),
+)
+
+
+@dataclass(frozen=True)
 class PreflightCheck:
     name: str
     status: str  # "ok" | "warn" | "fail"
@@ -389,6 +408,124 @@ def _reload_user_services(runner: Callable[[Sequence[str]], Any]) -> list[str]:
     return restarted
 
 
+def retired_packages_state_path(state_dir: Path | None = None) -> Path:
+    base = state_dir or (Path.home() / ".local/state/kanso")
+    return base / "retired-packages.json"
+
+
+def load_dismissed_retired_packages(state_dir: Path | None = None) -> set[str]:
+    path = retired_packages_state_path(state_dir)
+    if not path.is_file():
+        return set()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        dismissed = data.get("dismissed", [])
+        return {str(pkg) for pkg in dismissed if isinstance(pkg, str)}
+    except (OSError, ValueError):
+        return set()
+
+
+def dismiss_retired_packages(packages: Sequence[str], state_dir: Path | None = None) -> None:
+    path = retired_packages_state_path(state_dir)
+    dismissed = load_dismissed_retired_packages(state_dir)
+    dismissed.update(str(pkg) for pkg in packages if pkg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "schema": 1,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "dismissed": sorted(dismissed),
+    }
+    atomic_write(path, json.dumps(payload, indent=2) + "\n")
+
+
+def detect_retired_default_packages(
+    *,
+    state_dir: Path | None = None,
+    runner: Callable[[Sequence[str]], subprocess.CompletedProcess[str]] | None = None,
+    which: Callable[[str], str | None] = shutil.which,
+    include_dismissed: bool = False,
+    registry: Sequence[RetiredDefaultPackage] = RETIRED_DEFAULT_PACKAGES,
+) -> list[RetiredDefaultPackage]:
+    """Return retired default packages that are installed as unrequired dependencies."""
+    if not registry:
+        return []
+    if runner is None and not which("pacman"):
+        return []
+    exec_cmd = runner or (
+        lambda argv: subprocess.run(
+            list(argv),
+            text=True,
+            capture_output=True,
+            check=False,
+            env={**os.environ, "LC_ALL": "C"},
+        )
+    )
+    try:
+        proc = exec_cmd(["pacman", "-Qtdq"])
+    except (OSError, subprocess.SubprocessError):
+        return []
+    # pacman -Qtdq exits 1 with empty stdout when no orphans exist.
+    if proc.returncode not in (0, 1):
+        return []
+    orphans = {line.strip() for line in proc.stdout.splitlines() if line.strip()}
+    if not orphans:
+        return []
+    dismissed = set() if include_dismissed else load_dismissed_retired_packages(state_dir)
+    return [item for item in registry if item.package in orphans and item.package not in dismissed]
+
+
+def remove_retired_default_packages(
+    packages: Sequence[str],
+    *,
+    store_backend: Any | None = None,
+    registry: Sequence[RetiredDefaultPackage] = RETIRED_DEFAULT_PACKAGES,
+) -> Any:
+    allowed = {item.package for item in registry}
+    targets = [pkg for pkg in packages if pkg in allowed]
+    if not targets:
+        raise ValueError("No valid retired default packages specified.")
+    if store_backend is None:
+        from kanso_store_backend import StoreBackend
+
+        store_backend = StoreBackend()
+    return store_backend.remove_retired_packages(targets)
+
+
+def _prompt_retired_package_cleanup(
+    retired: Sequence[dict[str, Any]],
+    *,
+    state_dir: Path | None = None,
+    input_fn: Callable[[str], str] = input,
+    remove_fn: Callable[[Sequence[str]], Any] = remove_retired_default_packages,
+) -> str:
+    """Interactively offer to remove retired default packages; Enter defaults to No."""
+    if not retired:
+        return "none"
+    pkgs = [str(item["package"]) for item in retired if item.get("package")]
+    if not pkgs:
+        return "none"
+    print("\nNo longer bundled by default:")
+    for item in retired:
+        pkg = item.get("package", "")
+        reason = item.get("reason", "")
+        print(f"  - {pkg}: {reason}" if reason else f"  - {pkg}")
+    try:
+        answer = input_fn("Remove these unused packages? [y/N]: ").strip().lower()
+    except EOFError:
+        answer = ""
+    if answer in ("y", "yes"):
+        try:
+            remove_fn(pkgs)
+            print(f"Removed {', '.join(pkgs)}.")
+            return "removed"
+        except Exception as exc:
+            print(f"Could not remove {', '.join(pkgs)}: {exc}", file=sys.stderr)
+            return "failed"
+    dismiss_retired_packages(pkgs, state_dir=state_dir)
+    print(f"Kept {', '.join(pkgs)} (won't ask again).")
+    return "kept"
+
+
 def run_transactional_update(
     *,
     home: Path | None = None,
@@ -471,9 +608,11 @@ def run_transactional_update(
 
         if dry_run:
             mig_plan = migrations_fn(home=resolved_home, state_dir=resolved_state, dry_run=True)
+            retired = detect_retired_default_packages(state_dir=resolved_state, runner=exec_cmd)
             journal["phase"] = "dry_run"
             journal["ok"] = True
             journal["migrations"] = [asdict(m) for m in mig_plan]
+            journal["retired_default_packages"] = [asdict(r) for r in retired]
             journal["reboot_required"] = requires_reboot(pending)
             journal["btrfs_safety"] = asdict(snap.btrfs_safety)
             return journal
@@ -516,6 +655,8 @@ def run_transactional_update(
         journal["phase"] = "done"
         journal["ok"] = True
         journal["to_version"] = project_metadata.version()
+        retired = detect_retired_default_packages(state_dir=resolved_state, runner=exec_cmd)
+        journal["retired_default_packages"] = [asdict(r) for r in retired]
         write_journal(journal, resolved_state)
         return journal
 
@@ -604,6 +745,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     print(f"Rollback snapshot saved: #{snap.get('snapshot_id')} (selectable in Limine boot menu).")
                 if result.get("reboot_required"):
                     print("Reboot recommended to activate updated kernel/system components.")
+                retired = result.get("retired_default_packages") or []
+                if retired and not args.dry_run and sys.stdin.isatty():
+                    _prompt_retired_package_cleanup(retired)
             else:
                 print(f"Update halted during '{result.get('phase')}': {result.get('error')}", file=sys.stderr)
                 snap = result.get("snapshot")

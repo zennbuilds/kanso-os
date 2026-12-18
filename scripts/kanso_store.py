@@ -2118,6 +2118,25 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         official_interactive_box.append(official_terminal_btn)
         official_card.append(official_interactive_box)
 
+        # Retired default packages banner (hidden unless unused retired defaults exist)
+        retired_defaults_box = Gtk.Box(spacing=10, valign=Gtk.Align.CENTER)
+        retired_defaults_box.add_css_class("interactive-banner")
+        retired_defaults_box.set_visible(False)
+        retired_defaults_lbl = Gtk.Label(label="", xalign=0, wrap=True, hexpand=True)
+        retired_defaults_lbl.add_css_class("interactive-banner-text")
+        retired_keep_btn = Gtk.Button(label="Keep")
+        retired_keep_btn.add_css_class("btn-secondary")
+        retired_keep_btn.set_can_focus(False)
+        retired_keep_btn.connect("clicked", lambda _b: self._keep_retired_defaults())
+        retired_remove_btn = Gtk.Button(label="Remove")
+        retired_remove_btn.add_css_class("btn-secondary")
+        retired_remove_btn.set_can_focus(False)
+        retired_remove_btn.connect("clicked", lambda _b: self._remove_retired_defaults())
+        retired_defaults_box.append(retired_defaults_lbl)
+        retired_defaults_box.append(retired_keep_btn)
+        retired_defaults_box.append(retired_remove_btn)
+        official_card.append(retired_defaults_box)
+
         # Collapsible disclosure for package list (Kanso OS packages always listed FIRST!)
         disclosure_wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         disclosure_wrap.set_visible(False)
@@ -2257,6 +2276,11 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             "official_interactive_box": official_interactive_box,
             "official_interactive_lbl": official_interactive_lbl,
             "official_terminal_btn": official_terminal_btn,
+            "retired_defaults_box": retired_defaults_box,
+            "retired_defaults_lbl": retired_defaults_lbl,
+            "retired_keep_btn": retired_keep_btn,
+            "retired_remove_btn": retired_remove_btn,
+            "retired_defaults_pkgs": [],
             "official_disclosure_wrap": disclosure_wrap,
             "official_disclosure_btn": disclosure_btn,
             "official_revealer": revealer,
@@ -2722,6 +2746,51 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         except Exception as exc:
             self.show_toast(f"Could not open terminal: {exc}")
 
+    def _render_retired_defaults(self, retired: list[dict[str, str]]) -> None:
+        w = self.updates_widgets
+        pkgs = [str(item.get("package", "")) for item in retired if item.get("package")]
+        w["retired_defaults_pkgs"] = pkgs
+        if not pkgs:
+            w["retired_defaults_box"].set_visible(False)
+            return
+        names = ", ".join(pkgs)
+        w["retired_defaults_lbl"].set_text(
+            f"No longer bundled by default: {names}. Keep or remove unused package{'s' if len(pkgs) != 1 else ''}?"
+        )
+        w["retired_keep_btn"].set_sensitive(True)
+        w["retired_remove_btn"].set_sensitive(True)
+        w["retired_defaults_box"].set_visible(True)
+
+    def _keep_retired_defaults(self) -> None:
+        w = self.updates_widgets
+        pkgs = list(w.get("retired_defaults_pkgs") or [])
+        if not pkgs:
+            return
+        self.backend.dismiss_retired_defaults(pkgs)
+        w["retired_defaults_pkgs"] = []
+        w["retired_defaults_box"].set_visible(False)
+        self.show_toast(f"Kept {', '.join(pkgs)}.")
+
+    def _remove_retired_defaults(self) -> None:
+        w = self.updates_widgets
+        pkgs = list(w.get("retired_defaults_pkgs") or [])
+        if not pkgs:
+            return
+        w["retired_keep_btn"].set_sensitive(False)
+        w["retired_remove_btn"].set_sensitive(False)
+
+        def _done(res: Any) -> None:
+            w["retired_defaults_pkgs"] = []
+            w["retired_defaults_box"].set_visible(False)
+            self.show_toast(res.message)
+
+        def _err(exc: Exception) -> None:
+            w["retired_keep_btn"].set_sensitive(True)
+            w["retired_remove_btn"].set_sensitive(True)
+            self.show_toast(f"Could not remove {', '.join(pkgs)}: {exc}")
+
+        self._run_async(lambda: self.backend.remove_retired_packages(pkgs), _done, _err)
+
     def render_official_updates(self, snap: OfficialUpdatesSnapshot) -> None:
         w = self.updates_widgets
         total = snap.total_count
@@ -2734,6 +2803,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         self._sync_card_update_badges()
 
         w["official_interactive_box"].set_visible(False)
+        self._render_retired_defaults(list(getattr(snap, "retired_defaults", ()) or ()))
         snap_note = "Automatic Btrfs snapshot" if snap.btrfs_safety.ready else "Official Kanso & Arch repositories"
         if snap.error:
             w["official_title"].set_text("Could not check updates")
@@ -2869,15 +2939,20 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         w["refresh_btn"].set_sensitive(False)
         w["official_sub"].set_text("Checking for updates…")
 
-        def _done(snap: OfficialUpdatesSnapshot) -> None:
+        def _fetch() -> tuple[OfficialUpdatesSnapshot, list[dict[str, str]]]:
+            return self.backend.check_official_updates(), self.backend.detect_retired_defaults()
+
+        def _done(result: tuple[OfficialUpdatesSnapshot, list[dict[str, str]]]) -> None:
+            snap, retired = result
             w["refresh_btn"].set_sensitive(True)
             self.render_official_updates(snap)
+            self._render_retired_defaults(retired)
 
         def _err(exc: Exception) -> None:
             w["refresh_btn"].set_sensitive(True)
             w["official_sub"].set_text(f"Check failed: {exc}")
 
-        self._run_async(self.backend.check_official_updates, _done, _err)
+        self._run_async(_fetch, _done, _err)
 
     def _apply_official_updates_async(self) -> None:
         w = self.updates_widgets

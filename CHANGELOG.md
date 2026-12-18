@@ -11,6 +11,7 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 - Fix login greeter staying stuck on Sea Glass by syncing rendered greeter assets in the background on theme and light/dark mode switches via a narrow `greeter_appearance_sync.sh` helper and `org.kanso_os.settings.greeter-appearance` Polkit action for active local `wheel` sessions.
 - Fix Neovim showing a missing C compiler error on first launch by disabling `nvim-treesitter` `ensure_installed` auto-compilation and build hooks when no `CC`/`cc` compiler is installed.
 - Fix theme switching leaving Settings or the desktop shell stuck after repeated switches: keep `apply_style()` sticky across concurrent `gtk-apps-theme.json` and `preferences.json` directory-monitor events in Settings, apply theme and bar-material changes live via `org.kanso_os.Shell refresh-theme` before falling back to service restart, close inherited pipes/lock fds in `switch_theme.sh`, serialize `PY_VIDEO` preference saves, and add a timeout/error guard in the theme picker worker.
+- Offer opt-in cleanup for retired default packages (starting with `helix`) when pacman confirms they are unused dependencies: `kanso update` prompts interactively (`[y/N]`, Enter keeps and remembers the choice) and Kanso Store shows an inline `Keep` / `Remove` banner in the Updates tab.
 
 ## [0.1.0-beta.2] - 2026-12-17
 
