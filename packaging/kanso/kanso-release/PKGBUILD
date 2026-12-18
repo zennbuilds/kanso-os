@@ -2,8 +2,8 @@
 # System identification files (os-release, lsb-release, and ALPM refresh hook).
 
 pkgname=kanso-release
-pkgver=0.1.0
-pkgrel=3
+pkgver=0.1.1
+pkgrel=1
 pkgdesc='Kanso OS system identification files (os-release and lsb-release)'
 arch=('any')
 url='https://github.com/zennbuilds/kanso-os'
@@ -18,8 +18,8 @@ source=(
   'kanso-release.hook'
 )
 sha256sums=(
-  '915bc4167760f9a78dfa51affacc1b9eaab53cefe390e471a86b4fa1d854577e'
-  '836deb7e91e9fe7cf29302c1e7e7f79b3437d9be6a66b4cd361514445a9c9e86'
+  '833bba097643fad5fb0e3478e0d1e8452887d07a3a262bd671ac79f60f289ea2'
+  '9504fc345f3b6af15dc6cfde390a0d78e6322fbfdb02b110ffe8fc51466c91bc'
   'e77a68d1403c4c2bc09625b58c3b4103ed2d6e40c0f1e4f447f40f9e4b7daae1'
 )
 

@@ -2,8 +2,8 @@
 # Kanso OS Settings app, desktop backend, root helpers, and org.kanso_os.* Polkit policy.
 
 pkgname=kanso-settings
-pkgver=0.1.0
-pkgrel=4
+pkgver=0.1.1
+pkgrel=1
 pkgdesc='Kanso OS Settings application, desktop backend, system helpers, and Polkit rules'
 arch=('any')
 url='https://github.com/zennbuilds/kanso-os'

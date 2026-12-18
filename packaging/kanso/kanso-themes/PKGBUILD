@@ -2,8 +2,8 @@
 # Curated Kanso OS themes, wallpapers, icon renderers, and brand assets.
 
 pkgname=kanso-themes
-pkgver=0.1.0
-pkgrel=3
+pkgver=0.1.1
+pkgrel=1
 pkgdesc='Curated themes, wallpapers, icon renderers, and brand assets for Kanso OS'
 arch=('any')
 url='https://github.com/zennbuilds/kanso-os'

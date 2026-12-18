@@ -4,6 +4,8 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-18
+
 - Ship original MIT-licensed monochrome `kanso-cursor` Hyprcursor theme (34 shapes, animated calm-glide `wait`/`progress`) in `kanso-themes` and set it as the default `HYPRCURSOR_THEME` (replacing the unshipped AUR `rose-pine-hyprcursor` reference).
 - Fix login greeter staying stuck on Sea Glass by syncing rendered greeter assets in the background on theme and light/dark mode switches via a narrow `greeter_appearance_sync.sh` helper and `org.kanso_os.settings.greeter-appearance` Polkit action for active local `wheel` sessions.
 - Fix Neovim showing a missing C compiler error on first launch by disabling `nvim-treesitter` `ensure_installed` auto-compilation and build hooks when no `CC`/`cc` compiler is installed.
