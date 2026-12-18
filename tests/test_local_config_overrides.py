@@ -39,8 +39,7 @@ class LocalConfigOverridesTests(unittest.TestCase):
         plugin = ROOT / "configs/nvim/.config/nvim/lua/plugins/treesitter.lua"
         self.assertTrue(plugin.is_file())
         nvim = shutil.which("nvim")
-        if not nvim:
-            self.skipTest("nvim is not installed")
+        self.assertIsNotNone(nvim, "nvim is required to validate Neovim plugin specs (install packages/dev-arch.txt)")
         probe = (
             f"local spec = dofile({plugin.as_posix()!r}); "
             "if #spec == 0 then io.write('enabled') else "

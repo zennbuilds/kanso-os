@@ -25,6 +25,7 @@ xorg-server-xvfb
 xorg-xauth
 desktop-file-utils
 ripgrep
+neovim
 stow
 ruff
 shellcheck
