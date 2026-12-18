@@ -296,6 +296,7 @@ class Settings(Gtk.Application):
         self.bar_outputs_signal = None
         self._state_monitors = []
         self._state_refresh_timer = None
+        self._pending_theme_refresh = False
         self._live_refresh_timer = None
         self._auto_refreshing = False
         self._last_refresh_at = 0.0
@@ -2058,30 +2059,52 @@ window.test-dictation-dialog {{
         self.reveal_page(box, preserve_scroll=False, saved_scroll=0.0)
         return GLib.SOURCE_REMOVE
 
+    def _schedule_state_refresh(self, theme_file=False):
+        self._pending_theme_refresh = getattr(self, '_pending_theme_refresh', False) or bool(theme_file)
+        if self._state_refresh_timer is not None:
+            GLib.source_remove(self._state_refresh_timer)
+        def handle():
+            self._state_refresh_timer = None
+            refresh_theme = self._pending_theme_refresh
+            self._pending_theme_refresh = False
+            if refresh_theme:
+                self.apply_style()
+            self._auto_refresh_page(force=True)
+            return GLib.SOURCE_REMOVE
+        self._state_refresh_timer = GLib.timeout_add(250, handle)
+
     def _start_state_monitors(self):
         self._stop_state_monitors()
         watched = [
             (self.backend.preferences.path, False),
             (self.backend.state / 'gtk-apps-theme.json', True),
         ]
+        by_dir = {}
         for path, is_theme in watched:
+            by_dir.setdefault(path.parent, {})[path.name] = is_theme
+        relevant_events = (
+            Gio.FileMonitorEvent.CHANGED,
+            Gio.FileMonitorEvent.CHANGES_DONE_HINT,
+            Gio.FileMonitorEvent.CREATED,
+            Gio.FileMonitorEvent.MOVED_IN,
+            Gio.FileMonitorEvent.RENAMED,
+        )
+        for directory, targets in by_dir.items():
             try:
-                gfile = Gio.File.new_for_path(str(path))
-                monitor = gfile.monitor_file(Gio.FileMonitorFlags.NONE, None)
+                gfile = Gio.File.new_for_path(str(directory))
+                monitor = gfile.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
             except Exception:
                 continue
-            def on_changed(_mon, _f, _other, event, theme_file=is_theme):
-                if event not in (Gio.FileMonitorEvent.CHANGED, Gio.FileMonitorEvent.CHANGES_DONE_HINT, Gio.FileMonitorEvent.CREATED, Gio.FileMonitorEvent.MOVED_IN):
+            def on_changed(_mon, file, other, event, names=targets):
+                if event not in relevant_events:
                     return
-                if self._state_refresh_timer is not None:
-                    GLib.source_remove(self._state_refresh_timer)
-                def handle():
-                    self._state_refresh_timer = None
-                    if theme_file:
-                        self.apply_style()
-                    self._auto_refresh_page(force=True)
-                    return GLib.SOURCE_REMOVE
-                self._state_refresh_timer = GLib.timeout_add(250, handle)
+                target = other if event == Gio.FileMonitorEvent.RENAMED else file
+                if target is None:
+                    return
+                is_theme = names.get(target.get_basename())
+                if is_theme is None:
+                    return
+                self._schedule_state_refresh(theme_file=is_theme)
             monitor.connect('changed', on_changed)
             self._state_monitors.append(monitor)
 
@@ -2089,6 +2112,7 @@ window.test-dictation-dialog {{
         if self._state_refresh_timer is not None:
             GLib.source_remove(self._state_refresh_timer)
             self._state_refresh_timer = None
+        self._pending_theme_refresh = False
         for monitor in self._state_monitors:
             monitor.cancel()
         self._state_monitors.clear()

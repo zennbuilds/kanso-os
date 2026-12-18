@@ -35,6 +35,37 @@ class LocalConfigOverridesTests(unittest.TestCase):
         self.assertIn('/lua/config/local.lua', options_text)
         self.assertIn('dofile(local_options)', options_text)
 
+    def test_nvim_treesitter_skips_auto_install_without_c_compiler(self):
+        plugin = ROOT / "configs/nvim/.config/nvim/lua/plugins/treesitter.lua"
+        self.assertTrue(plugin.is_file())
+        nvim = shutil.which("nvim")
+        if not nvim:
+            self.skipTest("nvim is not installed")
+        probe = (
+            f"local spec = dofile({plugin.as_posix()!r}); "
+            "if #spec == 0 then io.write('enabled') else "
+            "local opts = { ensure_installed = { 'lua', 'markdown' } }; "
+            "spec[1].opts(spec[1], opts); "
+            "io.write('count=' .. #opts.ensure_installed .. ',build=' .. type(spec[1].build)) end"
+        )
+        no_cc = subprocess.run(
+            [nvim, "--headless", "-u", "NONE", "-c", f"lua {probe}", "-c", "qa!"],
+            env={"PATH": "", "HOME": "/tmp"},
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(no_cc.returncode, 0, no_cc.stderr)
+        self.assertEqual(no_cc.stdout, "count=0,build=function")
+
+        with_cc = subprocess.run(
+            [nvim, "--headless", "-u", "NONE", "-c", f"lua {probe}", "-c", "qa!"],
+            env={"PATH": "", "HOME": "/tmp", "CC": "cc"},
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(with_cc.returncode, 0, with_cc.stderr)
+        self.assertEqual(with_cc.stdout, "enabled")
+
     def test_gitignore_excludes_local_state_and_build_outputs(self):
         gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
         self.assertIn("settings/preferences.json", gitignore)
