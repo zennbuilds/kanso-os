@@ -62,7 +62,7 @@ _PALETTE_LABELS = {
 _COMMAND_ALIASES = {
     "Terminal": "console shell prompt kitty",
     "Files": "file manager dolphin explorer folders nautilus",
-    "Browser": "web browser zen zen-browser internet",
+    "Browser": "web browser firefox zen zen-browser internet",
     "Desktop controls": "settings preferences configuration kanso settings",
     "Applications": "app launcher apps applications grid menu launch",
     "Command palette": "command palette commands search actions find run",
@@ -258,7 +258,7 @@ def load_shortcuts(repo: Path, *, for_reference=False) -> list[DesktopEntry]:
         "togglespecialworkspace": "Toggle scratchpad", "submap": "Toggle VM keyboard passthrough",
     }
     scripts = {
-        "shell_hub.sh": "Agent hub", "app_launcher.sh": "Applications", "desktop_menu.sh": "Desktop controls", "theme_picker.sh": "Themes",
+        "shell_hub.sh": "Agent hub", "app_launcher.sh": "Applications", "desktop_menu.sh": "Desktop controls", "theme_picker.sh": "Themes", "open_browser.sh": "Browser",
         "power_menu.sh": "Power menu", "clipboard_history.sh": "Clipboard history", "switch_wallpaper.sh": "Wallpapers",
         "monitor_toggle.sh": "Toggle displays", "screenshot.sh": "Screenshot", "speech_to_text.sh": "Speech to text",
     }

@@ -58,6 +58,7 @@ BASE_PACKAGES=(
   systemd-ukify
   zram-generator
   kanso-meta
+  firefox   # Removable default web browser (and PDF viewer) — not locked by kanso-meta
   fakeroot  # pacman-contrib checkupdates requires this for non-root Store checks
 )
 
@@ -199,7 +200,22 @@ fi
 # Install Kanso OS from [kanso] + Arch repos with zero repo file duplication.
 # Reset TMPDIR=/tmp for chroot tools (pacstrap/mkinitcpio) so host TMPDIR paths
 # that do not exist inside the chroot cannot break initramfs generation.
-env TMPDIR=/tmp pacstrap -K -C "${PACMAN_CONF}" "${MNT_ROOT}" "${BASE_PACKAGES[@]}"
+# Retry up to 3 times on transient Arch mirror stalls (cached packages are reused).
+pacstrap_ok=0
+for attempt in 1 2 3; do
+  if env TMPDIR=/tmp pacstrap -K -C "${PACMAN_CONF}" "${MNT_ROOT}" "${BASE_PACKAGES[@]}"; then
+    pacstrap_ok=1
+    break
+  fi
+  if (( attempt < 3 )); then
+    echo "WARN: pacstrap attempt ${attempt}/3 failed (likely transient mirror error); retrying in 5s..." >&2
+    sleep 5
+  fi
+done
+if (( pacstrap_ok == 0 )); then
+  echo "ERROR: pacstrap failed after 3 attempts." >&2
+  exit 1
+fi
 
 # Always install the signed public channel, never the temporary local source.
 install -Dm644 -t "${MNT_ROOT}/usr/share/pacman/keyrings" /usr/share/pacman/keyrings/kanso.gpg /usr/share/pacman/keyrings/kanso-trusted
