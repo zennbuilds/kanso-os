@@ -193,6 +193,51 @@ def _application_dirs_stamp() -> tuple[tuple[str, int], ...]:
     return tuple(stamp)
 
 
+# Transitive Arch/Qt/OpenJDK plumbing and CLI-only entries that clutter a GUI app launcher.
+HIDDEN_LAUNCHER_APP_IDS: frozenset[str] = frozenset({
+    "assistant.desktop",
+    "avahi-discover.desktop",
+    "bssh.desktop",
+    "bvnc.desktop",
+    "cmake-gui.desktop",
+    "designer.desktop",
+    "htop.desktop",
+    "kvantummanager.desktop",
+    "linguist.desktop",
+    "lstopo.desktop",
+    "org.gnupg.pinentry-qt.desktop",
+    "qdbusviewer.desktop",
+    "qt6ct.desktop",
+    "qv4l2.desktop",
+    "qvidcap.desktop",
+    "r.desktop",
+    "uxterm.desktop",
+    "vim.desktop",
+    "xgps.desktop",
+    "xgpsspeed.desktop",
+    "xterm.desktop",
+})
+
+HIDDEN_LAUNCHER_APP_PREFIXES: tuple[str, ...] = (
+    "java-",
+    "jconsole-",
+    "jshell-",
+)
+
+
+def _is_hidden_launcher_app(app_id: str, user_overrides_dir: Path) -> bool:
+    """Return True when a desktop entry is known launcher clutter without a user override."""
+    if not app_id:
+        return True
+    # Respect an explicit user override file in ~/.local/share/applications/.
+    if (user_overrides_dir / app_id).exists():
+        return False
+    lowered = app_id.casefold()
+    if lowered in HIDDEN_LAUNCHER_APP_IDS:
+        return True
+    return any(lowered.startswith(prefix) for prefix in HIDDEN_LAUNCHER_APP_PREFIXES)
+
+
 def load_applications() -> list[ApplicationEntry]:
     entries: list[ApplicationEntry] = []
     seen: set[str] = set()
@@ -215,7 +260,7 @@ def load_applications() -> list[ApplicationEntry]:
         try:
             app_id = app.get_id() or ""
             name = app.get_display_name() or app.get_name() or ""
-            if not name or not app.should_show() or app_id in seen:
+            if not name or not app.should_show() or app_id in seen or _is_hidden_launcher_app(app_id, overrides):
                 continue
             seen.add(app_id)
             detail = app.get_description() or ""
@@ -236,14 +281,6 @@ def load_applications() -> list[ApplicationEntry]:
             )
         except (AttributeError, GLib.Error):
             continue
-    from agent_harnesses import available
-    for command, name in available():
-        detail = "Terminal agent · opens in your home folder"
-        entries.append(ApplicationEntry(
-            app=None, app_id="kanso-agent:" + command, name=name + " · agent",
-            detail=detail, searchable=f"{name} {command} agent harness cli terminal".casefold(),
-            terminal=True, commandline=command, harness=command,
-        ))
     from desktop_plugins import Registry
     for action in Registry().actions():
         entries.append(ApplicationEntry(app=None, app_id='kanso-plugin:' + action['plugin'] + ':' + action['id'],
