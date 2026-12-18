@@ -11,7 +11,7 @@ REPO_ROOT="$(cd -- "${ISO_DIR}/../.." && pwd)"
 OUTPUT_DIR="${REPO_ROOT}/dist/iso-stage"
 LOCAL_REPO=""
 REPO_URL="https://raw.githubusercontent.com/zennbuilds/kanso-os/main/x86_64"
-IMAGE_SIZE_MIB=8192
+IMAGE_SIZE_MIB=12288
 DRY_RUN=0
 
 usage() {
@@ -25,7 +25,7 @@ Options:
   --output-dir <dir>    Directory for kanso-root.sfs, kanso-try.sfs, and manifests
   --local-repo <dir>    Use a local [kanso] repository directory (dev builds)
   --repo-url <url>      Public [kanso] repository URL (default: https://raw.githubusercontent.com/zennbuilds/kanso-os/main/x86_64)
-  --size-mib <int>      Temporary Btrfs staging image size in MiB (default: 8192)
+  --size-mib <int>      Temporary Btrfs staging image size in MiB (default: 12288)
   --dry-run             Validate inputs and print build plan without modifying disks
   -h, --help            Show this help message
 EOF

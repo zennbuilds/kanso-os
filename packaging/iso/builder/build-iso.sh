@@ -56,7 +56,7 @@ Options:
   --network <mode>        Container network mode (default: runtime bridge).
                             Use host where Docker bridge DNS cannot resolve mirrors.
   --root-image-size-mib <n>  Temporary Btrfs root-image staging size in MiB
-                            (default: build-root-image.sh default, 8192).
+                            (default: build-root-image.sh default, 12288).
   --dry-run               Validate profile & scripts and print build plan
   -h, --help              Show this help message
 EOF
