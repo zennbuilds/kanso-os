@@ -238,5 +238,33 @@ class TestUserMigrationsAndJournal(unittest.TestCase):
         )
 
 
+    def test_seed_default_mimeapps_preserves_user_choices_and_fills_missing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="kanso-mime-mig-") as tmp:
+            home = Path(tmp)
+            state = home / ".local/state/kanso"
+            mimeapps = home / ".config/mimeapps.list"
+            mimeapps.parent.mkdir(parents=True)
+            mimeapps.write_text(
+                "[Default Applications]\n"
+                "x-scheme-handler/https=zen.desktop\n"
+                "\n"
+                "[Added Associations]\n"
+                "image/png=gimp.desktop;\n",
+                encoding="utf-8",
+            )
+            detail = kanso_migrations._mig_seed_default_mimeapps(home, state, dry_run=False)
+            self.assertIn("Added", detail)
+            text = mimeapps.read_text(encoding="utf-8")
+            self.assertIn("x-scheme-handler/https=zen.desktop", text)
+            self.assertNotIn("x-scheme-handler/https=firefox.desktop", text)
+            self.assertIn("image/png=org.gnome.Loupe.desktop", text)
+            self.assertIn("video/mp4=org.gnome.Showtime.desktop", text)
+            self.assertIn("application/pdf=firefox.desktop", text)
+            self.assertIn("[Added Associations]\nimage/png=gimp.desktop;", text)
+            # Re-running is a no-op once seeded.
+            second = kanso_migrations._mig_seed_default_mimeapps(home, state, dry_run=False)
+            self.assertIn("already configured", second)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -5,6 +5,5 @@ hypr
 kanso
 kitty
 fastfetch
-helix
 kanshi
 nvim

@@ -84,7 +84,6 @@ gvfs
 qt6ct
 kvantum
 neovim
-helix
 fastfetch
 zsh
 eza

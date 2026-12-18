@@ -93,7 +93,6 @@ depends=(
   'gtk4'
   'gtk4-layer-shell'
   'gvfs'
-  'helix'
   'kvantum'
   'libadwaita'
   'loupe'
@@ -119,6 +118,7 @@ depends=(
   'ttf-nerd-fonts-symbols'
 )
 optdepends=(
+  'firefox: Default web browser (removable starter app)'
   'kanso-material: Optional Hyprland C++ glass-refraction compositor plugin'
   'whitesur-icon-theme: Prebuilt WhiteSur icon theme for runtime tinting'
 )

@@ -11,7 +11,7 @@ Direct operational guide for AI agents working on a Kanso OS desktop or checkout
   - `~/.config/hypr/` — window rules, rounding, gaps, keybindings, gestures, monitors, animations (`kanso-settings.lua` stays synced via Settings)
   - `~/.local/state/kanso/themes/<id>/` — custom themes (compiled with `theme_engine.py`, auto-discovered by Theme Picker)
   - `~/.local/share/kanso/plugins/` — local user plugins (API 1)
-  - `~/.config/{kitty,nvim,zsh,helix}/` — app-level overrides
+  - `~/.config/{kitty,nvim,zsh}/` — app-level overrides
   - `~/.local/state/kanso/` — generated runtime state; use `kanso theme set`, Settings, or `kanso update --migrate` instead of hand-editing generated files
 - **Prefer structured commands over scraping dotfiles**:
   - `kanso status --json`, `kanso doctor --json`

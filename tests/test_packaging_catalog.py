@@ -168,6 +168,15 @@ class TestKansoPkgbuildSuite(unittest.TestCase):
         )
         code = defaults_meta["code"]
         self.assertIn("python", defaults_meta["depends"])
+        self.assertIn("mimeapps-defaults.list", code)
+        self.assertIn("${skel}/.config/mimeapps.list", code)
+        meta_pkg = build_repo.parse_pkgbuild_metadata(
+            build_repo.PACKAGING_ROOT / "kanso-meta" / "PKGBUILD"
+        )
+        self.assertNotIn("helix", meta_pkg["depends"])
+        self.assertNotIn("firefox", meta_pkg["depends"])
+        root_builder = (REPO_ROOT / "packaging/iso/builder/build-root-image.sh").read_text(encoding="utf-8")
+        self.assertIn("firefox", root_builder)
         for expected_dir in (
             ".config/hypr",
             ".config/kitty",

@@ -147,6 +147,82 @@ def _mig_rerender_active_theme(home: Path, state_dir: Path, dry_run: bool) -> st
     return f"Re-rendered active theme {theme} ({mode})."
 
 
+def _default_mimeapps_path() -> Path | None:
+    for candidate in (
+        kanso_paths.share_root() / "settings/mimeapps-defaults.list",
+        SCRIPT_DIR.parent / "settings/mimeapps-defaults.list",
+    ):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _mig_seed_default_mimeapps(home: Path, _state_dir: Path, dry_run: bool) -> str:
+    """Seed missing default MIME handlers into ~/.config/mimeapps.list without overwriting user choices."""
+    src = _default_mimeapps_path()
+    if src is None:
+        return "Default mimeapps template unavailable; skipped."
+
+    defaults: list[tuple[str, str]] = []
+    in_defaults = False
+    for raw in src.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            in_defaults = line == "[Default Applications]"
+            continue
+        if in_defaults and "=" in line:
+            mime, desktop = (part.strip() for part in line.split("=", 1))
+            if mime and desktop:
+                defaults.append((mime, desktop))
+
+    if not defaults:
+        return "Default mimeapps template has no entries."
+
+    target = home / ".config/mimeapps.list"
+    existing_lines = target.read_text(encoding="utf-8", errors="ignore").splitlines() if target.is_file() else []
+    existing_keys: set[str] = set()
+    section_start: int | None = None
+    section_end = len(existing_lines)
+    in_section = False
+    for idx, raw in enumerate(existing_lines):
+        stripped = raw.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            if in_section:
+                section_end = idx
+                in_section = False
+            if stripped == "[Default Applications]":
+                section_start = idx
+                in_section = True
+            continue
+        if in_section and "=" in stripped and not stripped.startswith("#"):
+            existing_keys.add(stripped.split("=", 1)[0].strip())
+
+    missing = [(mime, desktop) for mime, desktop in defaults if mime not in existing_keys]
+    if not missing:
+        return "Default MIME associations already configured."
+    if dry_run:
+        return f"Would add {len(missing)} default MIME association(s) to ~/.config/mimeapps.list."
+
+    additions = [f"{mime}={desktop}" for mime, desktop in missing]
+    if section_start is None:
+        out_lines = list(existing_lines)
+        if out_lines and out_lines[-1].strip():
+            out_lines.append("")
+        out_lines.append("[Default Applications]")
+        out_lines.extend(additions)
+    else:
+        insert_at = section_end
+        while insert_at > section_start + 1 and not existing_lines[insert_at - 1].strip():
+            insert_at -= 1
+        out_lines = [*existing_lines[:insert_at], *additions, *existing_lines[insert_at:]]
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write(target, "\n".join(out_lines) + "\n")
+    return f"Added {len(missing)} default MIME association(s) to ~/.config/mimeapps.list."
+
+
 MIGRATIONS: tuple[MigrationSpec, ...] = (
     MigrationSpec(
         id="0001_settings_schema",
@@ -165,6 +241,12 @@ MIGRATIONS: tuple[MigrationSpec, ...] = (
         since_version="0.1.1",
         title="Refresh generated theme assets for active theme",
         fn=_mig_rerender_active_theme,
+    ),
+    MigrationSpec(
+        id="0004_seed_default_mimeapps",
+        since_version="0.1.1",
+        title="Seed default file-type associations in mimeapps.list",
+        fn=_mig_seed_default_mimeapps,
     ),
 )
 

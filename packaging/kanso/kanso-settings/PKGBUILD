@@ -94,6 +94,8 @@ package() {
     "${pkgdir}/usr/share/kanso/settings/defaults.json"
   install -Dm644 "${src}/settings/shortcuts-defaults.json" \
     "${pkgdir}/usr/share/kanso/settings/shortcuts-defaults.json"
+  install -Dm644 "${src}/settings/mimeapps-defaults.list" \
+    "${pkgdir}/usr/share/kanso/settings/mimeapps-defaults.list"
   install -Dm644 "${src}/packages/kanso-catalog.json" \
     "${pkgdir}/usr/share/kanso/catalog/kanso-catalog.json"
   if [[ -d "${src}/.agents/skills/kanso-os" ]]; then

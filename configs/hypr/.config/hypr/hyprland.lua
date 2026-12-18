@@ -114,7 +114,7 @@ hl.bind("SUPER + SUPER_L", kanso_welcome_shortcut(hl.dsp.exec_cmd("$HOME/.local/
 hl.bind("SUPER + P", kanso_welcome_shortcut(hl.dsp.exec_cmd("$HOME/.local/share/kanso/source/scripts/desktop_menu.sh --commands"), "shortcuts"), { ["description"] = "kanso:145c7aa426e98494" })
 hl.bind("SUPER + RETURN", kanso_welcome_shortcut(hl.dsp.exec_cmd("kitty --start-as=normal"), "terminal"), { ["description"] = "kanso:ae5748e4cf49d2ef" })
 hl.bind("SUPER + E", hl.dsp.exec_cmd("dolphin"), { ["description"] = "kanso:1d792d68a3503aed" })
-hl.bind("SUPER + B", hl.dsp.exec_cmd("zen-browser"), { ["description"] = "kanso:3676c4f0b097e742" })
+hl.bind("SUPER + B", hl.dsp.exec_cmd("$HOME/.local/share/kanso/source/scripts/open_browser.sh"), { ["description"] = "kanso:3676c4f0b097e742" })
 hl.bind("SUPER + comma", kanso_welcome_shortcut(hl.dsp.exec_cmd("$HOME/.local/share/kanso/source/scripts/desktop_menu.sh"), "settings"), { ["description"] = "kanso:044d137eb4fd537d" })
 hl.bind("SUPER + S", hl.dsp.exec_cmd("~/.local/share/kanso/source/scripts/theme_picker.sh"), { ["description"] = "kanso:4628eab5b8c34fcf" })
 hl.bind("SUPER + W", hl.dsp.exec_cmd("$HOME/.local/share/kanso/source/scripts/switch_wallpaper.sh"), { ["description"] = "kanso:42d77103afa759d1" })
