@@ -291,3 +291,31 @@ class SettingsCopyAndContrastTests(unittest.TestCase):
         opacity_line = next(line for line in block.splitlines() if 'opacity:' in line)
         opacity = float(opacity_line.split('opacity:', 1)[1].split(';', 1)[0].strip())
         self.assertGreaterEqual(opacity, 0.7)
+
+    def test_preferences_event_does_not_drop_pending_theme_refresh(self):
+        from unittest.mock import Mock
+        import settings_app
+
+        callbacks = {}
+        next_id = 0
+
+        def fake_timeout(_ms, fn):
+            nonlocal next_id
+            next_id += 1
+            callbacks[next_id] = fn
+            return next_id
+
+        fake_self = Mock()
+        fake_self._state_refresh_timer = None
+        fake_self._pending_theme_refresh = False
+
+        with patch.object(settings_app.GLib, 'timeout_add', side_effect=fake_timeout), \
+             patch.object(settings_app.GLib, 'source_remove', side_effect=lambda tid: callbacks.pop(tid, None)):
+            settings_app.Settings._schedule_state_refresh(fake_self, theme_file=True)
+            settings_app.Settings._schedule_state_refresh(fake_self, theme_file=False)
+            self.assertEqual(len(callbacks), 1)
+            next(iter(callbacks.values()))()
+
+        fake_self.apply_style.assert_called_once()
+        fake_self._auto_refresh_page.assert_called_once_with(force=True)
+        self.assertFalse(fake_self._pending_theme_refresh)

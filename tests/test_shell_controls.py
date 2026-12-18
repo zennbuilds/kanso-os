@@ -130,6 +130,18 @@ class ShellControlsTests(unittest.TestCase):
             self.assertEqual(preference.read_bytes(), original)
             self.assertFalse((home / '.local/state/kanso').exists())
 
+    def test_switch_theme_prefers_live_shell_refresh_and_closes_reassert_pipes(self):
+        source = Path(__file__).resolve().parents[1]
+        text = (source / 'scripts/switch_theme.sh').read_text(encoding='utf-8')
+        self.assertIn(') </dev/null >/dev/null 2>&1 &', text)
+        self.assertIn('awww-daemon </dev/null >/dev/null 2>&1 &', text)
+        self.assertIn('with preferences.transaction():', text)
+        self.assertIn(
+            'if command -v gapplication >/dev/null 2>&1 && gapplication action org.kanso_os.Shell refresh-theme >/dev/null 2>&1; then',
+            text,
+        )
+        self.assertIn('sync_greeter_appearance', text)
+
     def test_invalid_icon_or_lid_setting_is_refused(self):
         for settings in [{'launcher_icon': '../unsafe'}, {'keep_awake_lid': 'yes'}, {'launcher_custom_icon': 'relative.svg'}, {'launcher_custom_icon': '/tmp/icon.sh'}]:
             with self.assertRaises(ValueError):

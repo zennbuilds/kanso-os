@@ -435,6 +435,19 @@ class GreeterSetupTests(unittest.TestCase):
             self.assertIn("Sea Glass", (self.root / "etc/greetd/regreet.toml").read_text())
             self.assertFalse(self.setup.state_file.exists())
 
+    def test_greeter_appearance_sync_helper_rejects_unexpected_arguments(self):
+        import subprocess
+
+        helper = REPO_ROOT / "scripts/system/greeter_appearance_sync.sh"
+        for argv in (
+            [],
+            ["--repair-power"],
+            ["--appearance-dir", "/tmp/a", "--repair-power"],
+            ["--appearance-dir", ""],
+        ):
+            result = subprocess.run(["bash", str(helper), *argv], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, (argv, result.stdout, result.stderr))
+
 
 if __name__ == "__main__":
     unittest.main()

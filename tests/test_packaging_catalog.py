@@ -97,8 +97,16 @@ class TestKansoPkgbuildSuite(unittest.TestCase):
         self.assertIsNotNone(exec_annot)
         self.assertEqual(exec_annot.text, "/usr/lib/kanso/libexec/kanso_pkg_helper.py")
 
+        greeter_action = policy_xml.find(".//action[@id='org.kanso_os.settings.greeter-appearance']")
+        self.assertIsNotNone(greeter_action)
+        greeter_annot = greeter_action.find("./annotate[@key='org.freedesktop.policykit.exec.path']")
+        self.assertIsNotNone(greeter_annot)
+        self.assertEqual(greeter_annot.text, "/usr/lib/kanso/libexec/greeter_appearance_sync.sh")
+
         rules = (settings_dir / "50-kanso-os.rules").read_text(encoding="utf-8")
         self.assertIn("org.kanso_os.", rules)
+        self.assertIn("org.kanso_os.settings.greeter-appearance", rules)
+        self.assertIn("polkit.Result.YES", rules)
         self.assertIn("AUTH_ADMIN_KEEP", rules)
         self.assertIn("AUTH_ADMIN", rules)
 

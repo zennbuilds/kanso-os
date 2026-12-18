@@ -62,7 +62,26 @@ reassert_hyprshell_layer_rule() {
                 'hl.layer_rule({ name = "kanso-hyprshell-switch-dim", dim_around = false, match = { namespace = "^hyprshell_switch$" } })' \
                 >/dev/null 2>&1 || true
         done
-    ) &
+    ) </dev/null >/dev/null 2>&1 &
+}
+
+sync_greeter_appearance() {
+    local helper="/usr/lib/kanso/libexec/greeter_appearance_sync.sh"
+    local renderer="$SCRIPT_DIR/render_greeter_assets.py"
+    [[ -x "$helper" && -f "$renderer" ]] || return 0
+    command -v pkcheck >/dev/null 2>&1 || return 0
+    command -v pkexec >/dev/null 2>&1 || return 0
+    pkcheck --action-id org.kanso_os.settings.greeter-appearance --process "$$" >/dev/null 2>&1 || return 0
+    (
+        exec {sync_lock}>"$STATE_DIR/.greeter-sync.lock"
+        flock -x "$sync_lock"
+        staged=$(mktemp -d "${TMPDIR:-/tmp}/kanso-greeter-sync.XXXXXX") || exit 0
+        trap 'rm -rf -- "$staged"' EXIT
+        python "$renderer" \
+            --palette "$STATE_DIR/gtk-apps-theme.json" \
+            --output-dir "$staged" >/dev/null 2>&1 || exit 0
+        pkexec "$helper" --appearance-dir "$staged" >/dev/null 2>&1 || exit 0
+    ) </dev/null >/dev/null 2>&1 &
 }
 
 while (($#)); do
@@ -453,6 +472,11 @@ cleanup() {
         rollback_state || true
     fi
     rm -rf -- "$TXN_DIR"
+    if [[ -v wallpaper_lock ]]; then
+        flock -u "$wallpaper_lock" 2>/dev/null || true
+        exec {wallpaper_lock}<&- 2>/dev/null || true
+        unset wallpaper_lock
+    fi
 }
 trap cleanup EXIT
 
@@ -659,12 +683,13 @@ import sys
 sys.path.insert(0, sys.argv[1])
 from settings_backend import Preferences
 preferences = Preferences()
-data = preferences.read()
-if sys.argv[2] != 'true' and data.get('wallpaper', {}).get('enabled'):
-    data['wallpaper']['enabled'] = False
-    preferences.save(data)
+with preferences.transaction():
+    data = preferences.read()
+    if sys.argv[2] != 'true' and data.get('wallpaper', {}).get('enabled'):
+        data['wallpaper']['enabled'] = False
+        preferences.save(data)
 PY_VIDEO
-BAR_STYLE_CHANGE=$(python "$SCRIPT_DIR/shell_preferences.py" --theme "$THEME" --mode "$MODE")
+python "$SCRIPT_DIR/shell_preferences.py" --theme "$THEME" --mode "$MODE" >/dev/null
 if [[ -v wallpaper_lock ]]; then
     flock -u "$wallpaper_lock"
     exec {wallpaper_lock}<&-
@@ -677,7 +702,7 @@ if [[ "$NO_RELOAD" == false ]]; then
         reassert_hyprshell_layer_rule
         if command -v awww >/dev/null 2>&1; then
             if ! awww query >/dev/null 2>&1 && command -v awww-daemon >/dev/null 2>&1; then
-                awww-daemon >/dev/null 2>&1 &
+                awww-daemon </dev/null >/dev/null 2>&1 &
                 disown 2>/dev/null || true
                 sleep 0.2
             fi
@@ -726,13 +751,14 @@ if [[ "$NO_RELOAD" == false ]]; then
         systemctl --user stop kanso-live-wallpaper.service >/dev/null 2>&1 || true
     fi
     pkill -USR1 kitty >/dev/null 2>&1 || true
-    if [[ "$BAR_STYLE_CHANGE" == same ]] && command -v gapplication >/dev/null 2>&1 && gapplication action org.kanso_os.Shell refresh-theme >/dev/null 2>&1; then
-        : # Palette-only changes stay live; keep popups and notification history.
+    if command -v gapplication >/dev/null 2>&1 && gapplication action org.kanso_os.Shell refresh-theme >/dev/null 2>&1; then
+        : # Theme and bar material changes apply live without restarting the shell unit.
     elif command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet kanso-desktop-session.target; then
         # Explicit appearance changes are not automatic crash-restart attempts.
         systemctl --user reset-failed kanso-shell.service >/dev/null 2>&1 || true
         systemctl --user restart kanso-shell.service >/dev/null 2>&1 || warn "Could not refresh the selected bar"
     fi
+    sync_greeter_appearance
 fi
 
 printf 'Theme activated: %s (%s mode)\n' "$THEME" "$MODE"

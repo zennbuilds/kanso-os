@@ -1128,13 +1128,16 @@ class KansoMenu(Gtk.Application):
                             capture_output=True,
                             timeout=5,
                         )
-                    result = subprocess.run(cmd, check=False, capture_output=True, text=True)
+                    result = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=60)
                     rc = result.returncode
                     if rc != 0:
                         error_msg = (result.stderr or result.stdout or "").strip().splitlines()[-1] if (result.stderr or result.stdout or "").strip() else f"exit code {rc}"
-                except OSError as exc:
+                except subprocess.TimeoutExpired:
                     rc = 1
-                    error_msg = exc.strerror or str(exc)
+                    error_msg = "theme switch timed out"
+                except (OSError, subprocess.SubprocessError) as exc:
+                    rc = 1
+                    error_msg = getattr(exc, "strerror", None) or str(exc)
                 GLib.idle_add(self.refresh_live_theme_state, rc, error_msg, request_id)
 
         threading.Thread(target=worker, daemon=True).start()

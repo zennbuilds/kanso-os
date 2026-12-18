@@ -1,22 +1,13 @@
 ## Summary
-
-<!-- Briefly explain what this PR changes and why. -->
+<!-- Briefly describe what changed and why. Keep one bug fix or feature per PR. -->
 
 Fixes #
 
-## Changes
-
-- 
-
 ## Verification
+<!-- Commands run and key results (e.g. `make test`, `make release-check`, `make check`). -->
+- [ ] Focused regression tests added/updated and passing
+- [ ] `make release-check` passes
+- [ ] `CHANGELOG.md` (`## [Unreleased]`) updated if user-visible behavior changed
 
-- [ ] `make test` (or targeted `make test TEST=...`)
-- [ ] `make release-check`
-- [ ] `make check` / CI checks pass
-- [ ] Tested on live Kanso OS / ISO (if applicable — note what was or wasn't exercised)
-
-## Checklist
-
-- [ ] No personal preferences (`settings/preferences.json`), hardcoded `/home/<user>` paths, secrets, or uncredited assets included
-- [ ] Updated `CHANGELOG.md` under `## [Unreleased]` (for user-visible changes)
-- [ ] Updated `scripts/settings_schema.py` (if preferences schema changed)
+## Live / hardware notes
+<!-- Note anything that still needs live ISO, VM, or physical hardware verification, or write "N/A". -->
