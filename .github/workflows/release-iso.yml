@@ -254,8 +254,49 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ steps.meta.outputs.version }}
           VER: ${{ steps.meta.outputs.version }}
+          ISO_PATH: dist/iso/kanso-os-${{ steps.meta.outputs.version }}-x86_64.iso
         run: |
-          release_args=(--title "Kanso OS ${VER}" --generate-notes)
+          python3 - <<'PY' > dist/release-notes.md
+          import os
+          import re
+          from pathlib import Path
+
+          ver = os.environ["VER"]
+          iso = Path(os.environ["ISO_PATH"])
+          sha_file = Path(f"{iso}.sha256")
+          sha = sha_file.read_text(encoding="utf-8").strip().split()[0]
+          size_gb = iso.stat().st_size / 1e9
+          iso_name = iso.name
+
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          m = re.search(
+              rf"^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)",
+              changelog,
+              flags=re.M | re.S,
+          )
+          section = m.group(1).strip() if m else ""
+
+          lines = [
+              f"### Get Kanso OS {ver}",
+              "",
+              "| | |",
+              "|---|---|",
+              f"| **Live & Installer ISO (`x86_64`)** | [{iso_name}](https://kanso-os.pages.dev/download/{iso_name}) (`{size_gb:.2f} GB`) · [Website](https://kanso-os.pages.dev/#download) |",
+              f"| **SHA-256** | `{sha}` ([.sha256](https://kanso-os.pages.dev/download/{iso_name}.sha256)) |",
+              "| **Try in a VM (no USB needed)** | [kanso-try](https://github.com/zennbuilds/kanso-lab#try-kanso-os-in-a-vm) (Linux, Windows, Intel macOS) |",
+              "| **Upgrade existing installs** | Run `kanso update` or open **Kanso Store → Updates** |",
+              "",
+          ]
+          if section:
+              lines += ["### Highlights", section, ""]
+          lines += [
+              "---",
+              "*The `.pkg.tar.zst` and `.sig` files under **Assets** are the signed `[kanso]` Arch repository packages fetched automatically by `pacman` — you only need the ISO link above.*",
+          ]
+          print("\n".join(lines))
+          PY
+
+          release_args=(--title "Kanso OS ${VER}" --notes-file dist/release-notes.md --generate-notes)
           if [[ "${VER}" == *-* ]]; then
             release_args+=(--prerelease)
           fi
