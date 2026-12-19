@@ -16,6 +16,8 @@ class LocalConfigOverridesTests(unittest.TestCase):
         self.assertIn('["size"] = { 456, 480 }', text)
         self.assertIn('/.config/hypr/hyprland-local.lua', text)
         self.assertIn('dofile(local_hypr)', text)
+        self.assertIn('/run/spice-vdagentd/spice-vdagent-sock', text)
+        self.assertIn('exec spice-vdagent', text)
 
     def test_zshrc_sources_optional_local_override_and_has_valid_syntax(self):
         zshrc = ROOT / "configs/zsh/.zshrc"

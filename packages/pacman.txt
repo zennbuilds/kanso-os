@@ -46,6 +46,8 @@ inotify-tools
 pacman-contrib
 # pidof and owned-terminal checks for safe power transitions
 psmisc
+# SPICE guest agent (udev-activated only when com.redhat.spice.0 is present)
+spice-vdagent
 zram-generator
 upower
 
