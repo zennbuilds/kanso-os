@@ -31,8 +31,11 @@ from kanso_installer.brand import (  # noqa: E402
 )
 from kanso_installer.cidata import (  # noqa: E402
     config_from_cidata_dict,
+    discover_cidata_entry,
+    discover_cidata_source,
     load_cidata_file,
     parse_cidata_text,
+    resolve_cidata_keyboard,
 )
 from kanso_installer.disks import (  # noqa: E402
     BIOS_BOOT_GUID,
@@ -1195,6 +1198,99 @@ poweroff: true
             self.assertEqual(cfg_yaml.keyboard_code, "fr")
             self.assertEqual(cfg_yaml.timezone, "Europe/Paris")
             self.assertEqual(cfg_yaml.post_install_action, "poweroff")
+
+    def test_cidata_try_live_marker_modes_and_automated_script_dispatch(self) -> None:
+        # Empty marker file triggers try_live without a keyboard override and never routes to autoinstall.
+        with tempfile.TemporaryDirectory() as tmp:
+            cidata_dir = Path(tmp)
+            marker = cidata_dir / "kanso-try-live"
+            marker.write_text("", encoding="utf-8")
+            self.assertEqual(discover_cidata_entry(search_dirs=(cidata_dir,)), ("try_live", marker, None))
+            self.assertIsNone(discover_cidata_source(search_dirs=(cidata_dir,)))
+
+        # Marker file with JSON keyboard config and malformed/injection keyboard values.
+        with tempfile.TemporaryDirectory() as tmp:
+            cidata_dir = Path(tmp)
+            marker = cidata_dir / "kanso-try-live"
+            marker.write_text(json.dumps({"keyboard": "de"}), encoding="utf-8")
+            self.assertEqual(discover_cidata_entry(search_dirs=(cidata_dir,)), ("try_live", marker, "de"))
+            marker.write_text(json.dumps({"keyboard": "us; rm -rf /"}), encoding="utf-8")
+            self.assertEqual(discover_cidata_entry(search_dirs=(cidata_dir,)), ("try_live", marker, None))
+            self.assertEqual(resolve_cidata_keyboard("gb").code, "uk")
+            self.assertIsNone(resolve_cidata_keyboard("us; id"))
+            # Plain non-JSON marker text still activates try_live cleanly.
+            marker.write_text("live\n", encoding="utf-8")
+            self.assertEqual(discover_cidata_entry(search_dirs=(cidata_dir,)), ("try_live", marker, None))
+
+        # kanso-install.json with flat or nested mode=try_live/try-live triggers try_live.
+        for payload, expected_kb in (
+            ({"mode": "try_live"}, None),
+            ({"kanso": {"mode": "try-live", "keyboard": "fr"}}, "fr"),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                cidata_dir = Path(tmp)
+                cfg_file = cidata_dir / "kanso-install.json"
+                cfg_file.write_text(json.dumps(payload), encoding="utf-8")
+                self.assertEqual(
+                    discover_cidata_entry(search_dirs=(cidata_dir,)),
+                    ("try_live", cfg_file, expected_kb),
+                )
+                self.assertIsNone(discover_cidata_source(search_dirs=(cidata_dir,)))
+
+        # Normal autoinstall and malformed JSON still route to 'install'.
+        with tempfile.TemporaryDirectory() as tmp:
+            cidata_dir = Path(tmp)
+            cfg_file = cidata_dir / "kanso-install.json"
+            cfg_file.write_text(json.dumps({"hostname": "kanso-vm"}), encoding="utf-8")
+            self.assertEqual(discover_cidata_entry(search_dirs=(cidata_dir,)), ("install", cfg_file, None))
+            self.assertEqual(discover_cidata_source(search_dirs=(cidata_dir,)), cfg_file)
+            cfg_file.write_text("{broken json", encoding="utf-8")
+            self.assertEqual(discover_cidata_entry(search_dirs=(cidata_dir,)), ("install", cfg_file, None))
+
+        # Marker file takes precedence when both marker and install config exist.
+        with tempfile.TemporaryDirectory() as tmp:
+            cidata_dir = Path(tmp)
+            marker = cidata_dir / "kanso-try-live"
+            marker.write_text("", encoding="utf-8")
+            (cidata_dir / "kanso-install.json").write_text(json.dumps({"hostname": "kanso-vm"}), encoding="utf-8")
+            self.assertEqual(discover_cidata_entry(search_dirs=(cidata_dir,)), ("try_live", marker, None))
+
+        # .automated_script.sh dispatches straight to TRY_LIVE_BIN when --discover-cidata-mode prints try_live.
+        auto_script = ISO_DIR / "airootfs" / "root" / ".automated_script.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state_dir = root / "state"
+            log_file = root / "calls.log"
+            fake_installer = root / "fake-installer"
+            fake_installer.write_text(
+                "#!/usr/bin/env bash\n"
+                f"echo \"installer:$*\" >> {json.dumps(str(log_file))}\n"
+                "if [[ \"$1\" == \"--discover-cidata-mode\" ]]; then echo try_live; exit 0; fi\n"
+                "exit 99\n",
+                encoding="utf-8",
+            )
+            fake_installer.chmod(0o755)
+            fake_try_live = root / "fake-try-live"
+            fake_try_live.write_text(
+                "#!/usr/bin/env bash\n"
+                f"echo \"try-live\" >> {json.dumps(str(log_file))}\n"
+                "exit 0\n",
+                encoding="utf-8",
+            )
+            fake_try_live.chmod(0o755)
+            env = {
+                **os.environ,
+                "KANSO_FORCE_LAUNCH": "1",
+                "KANSO_STATE_DIR": str(state_dir),
+                "KANSO_INSTALLER_BIN": str(fake_installer),
+                "KANSO_TRY_LIVE_BIN": str(fake_try_live),
+            }
+            proc = subprocess.run(["bash", str(auto_script)], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            lines = log_file.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 2)
+            self.assertTrue(lines[0].startswith("installer:--discover-cidata-mode"))
+            self.assertEqual(lines[1], "try-live")
 
     def test_engine_dry_run_and_sha256_verification(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

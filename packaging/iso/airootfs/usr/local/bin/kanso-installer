@@ -16,7 +16,13 @@ else:
         sys.path.insert(0, str(dev_share))
 
 from kanso_installer import EXIT_OK, EXIT_POWEROFF  # noqa: E402
-from kanso_installer.cidata import discover_cidata_source, load_cidata_file  # noqa: E402
+from kanso_installer.cidata import (  # noqa: E402
+    discover_cidata_entry,
+    discover_cidata_source,
+    load_cidata_file,
+    resolve_cidata_keyboard,
+)
+from kanso_installer.state import write_keymap_reload_env  # noqa: E402
 from kanso_installer.disks import DiskInfo, FreeRegion, build_partition_plan, discover_disks  # noqa: E402
 from kanso_installer.engine import InstallEngine, StepProgress  # noqa: E402
 from kanso_installer.firmware import detect_firmware, resolve_firmware  # noqa: E402
@@ -41,6 +47,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--discover-cidata",
         action="store_true",
         help="Exit 0 if a NoCloud cidata autoinstall source is present, else 1.",
+    )
+    parser.add_argument(
+        "--discover-cidata-mode",
+        action="store_true",
+        help="Print 'try_live' or 'install' and exit 0 when a cidata directive is present, else 1.",
     )
     parser.add_argument(
         "--autoinstall-discovered",
@@ -109,6 +120,18 @@ def _run_unattended(cidata_path: Path, *, dry_run: bool, firmware_provider=detec
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.discover_cidata_mode:
+        entry = discover_cidata_entry()
+        if entry is None:
+            return 1
+        mode, _path, keyboard = entry
+        if mode == "try_live" and keyboard is not None:
+            layout = resolve_cidata_keyboard(keyboard)
+            if layout is not None:
+                write_keymap_reload_env(layout, args.state_file.parent)
+        print(mode)
+        return EXIT_OK
+
     if args.discover_cidata:
         found = discover_cidata_source()
         if found is not None:
