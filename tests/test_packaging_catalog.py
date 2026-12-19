@@ -223,6 +223,9 @@ class TestKansoPkgbuildSuite(unittest.TestCase):
 
         for forbidden in build_repo.FORBIDDEN_META_DEPENDS:
             self.assertNotIn(forbidden, deps)
+        # SPICE guest agent ships in kanso-root.sfs and installed systems (udev-gated on VMs).
+        self.assertIn("spice-vdagent", manifest_pkgs)
+        self.assertIn("spice-vdagent", deps)
 
 
 class TestBuildRepoScript(unittest.TestCase):

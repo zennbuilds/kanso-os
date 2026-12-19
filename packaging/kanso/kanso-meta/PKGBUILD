@@ -60,6 +60,7 @@ depends=(
   'tuned-ppd'
   'inotify-tools'
   'psmisc'
+  'spice-vdagent'
   'upower'
   'wireplumber'
   'zram-generator'
