@@ -14,7 +14,7 @@ description: Contribute code, fixes, tests, or packaging changes to the kanso-os
 | Settings & schema migrations | `scripts/settings_*.py`, `settings/defaults.json` | `make test TEST=test_settings_*.py`, `make release-check` |
 | `kanso` CLI, Store & Updater | `scripts/kanso_*.py`, `scripts/system/kanso_pkg_helper.py`, `packages/kanso-catalog.json` | `make test TEST=test_kanso_cli.py`, `make test TEST=test_kanso_update.py`, `make test TEST=test_kanso_store.py` |
 | Themes, wallpapers & pickers | `themes/`, `scripts/theme_*.py`, `scripts/switch_theme.sh`, `scripts/gtk_menu.py`, `packages/wallpapers.json` | `make test TEST=test_theme_picker_category.py`, `make test TEST=test_wallpaper_library.py` |
-| Default user configs | `configs/<app>/` (`hypr`, `kanso`, `kitty`, `nvim`, `zsh`, `helix`, `fastfetch`, `kanshi`) | `make test TEST=test_local_config_overrides.py` |
+| Default user configs | `configs/<app>/` (`hypr`, `kanso`, `kitty`, `nvim`, `zsh`, `fastfetch`, `kanshi`) | `make test TEST=test_local_config_overrides.py` |
 | Boot, login & power | `system/{greeter,plymouth,tuned}/`, `scripts/power_*.py` | `make test TEST=test_greeter_*.py`, `make test TEST=test_kanso_plymouth.py` |
 | Arch packages & ISO builder | `packaging/kanso/*/PKGBUILD`, `packaging/iso/`, `scripts/packaging/` | `make test TEST=test_packaging_catalog.py`, `make test TEST=test_kanso_iso.py` |
 
@@ -31,6 +31,7 @@ description: Contribute code, fixes, tests, or packaging changes to the kanso-os
 
 ## Engineering & PR standards
 
+- **One PR per issue**: Open a separate pull request for each bug fix or feature — do not combine multiple unrelated issues into a single PR. Link the issue with `Fixes #<number>`.
 - **Fail-first, high-signal tests**: Bug-fix tests must fail without the fix and pass with it. Avoid brittle file-list snapshots or self-stubbing tests. Extend the existing `tests/test_<area>.py` module instead of creating tiny new files.
 - **Event-driven over polling**: Long-running shell and daemon code reacts to signals/events rather than timer polling.
 - **Linting & portability**: Follow `.editorconfig` and `ruff.toml`. Shell scripts use `#!/usr/bin/env bash` with `set -Eeuo pipefail` and must pass `bash -n` and `shellcheck --severity=error`. Resolve checkout vs packaged paths through `scripts/kanso_paths.py` — never hardcode `/home/<user>` paths.
