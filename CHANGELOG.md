@@ -4,6 +4,8 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+- Disable idle and manual `hyprlock` screen locking in the passwordless Live ISO session (`kanso-try-live`, `power_policy.render_hypridle_config`, `power_daemon.py`, `settings_backend.py`, and `render_hyprlock.py`) without affecting installed systems.
+
 ## [0.1.1] - 2026-12-18
 
 - Declutter the Kanso App Launcher by removing synthetic terminal CLI agent entries (`* · agent`) and filtering noisy transitive Arch/Qt/OpenJDK/CLI utilities (`qv4l2`, `qvidcap`, `qt6ct`, `kvantummanager`, `lstopo`, `avahi`/`bssh`/`bvnc`, `htop`, `vim`, `r`, OpenJDK console/shell tools) unless explicitly overridden by the user.

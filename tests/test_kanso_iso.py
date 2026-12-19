@@ -740,6 +740,8 @@ class KansoBetaHardwareHardeningTest(unittest.TestCase):
         self.assertIn("flock -n", text)
         self.assertIn("already starting", text)
         self.assertIn("exec 9>&-", text)
+        self.assertIn('idle_cfg["lock"] = 0', text)
+        self.assertIn("allow_lock=False", text)
 
 
 class KansoInstallerSafetyAuditTest(unittest.TestCase):

@@ -183,8 +183,53 @@ else:
 data.setdefault("hyprland", {})["input:kb_layout"] = xkb_layout
 data.setdefault("appearance", {}).update(theme="sea_glass", mode="dark")
 data.setdefault("shell", {})["style"] = "sea_glass"
+# Disable idle screen locking in the passwordless ephemeral live session.
+idle_cfg = dict(data.get("idle") or {})
+idle_cfg["lock"] = 0
+data["idle"] = idle_cfg
 prefs_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 prefs_path.chmod(0o644)
+
+# Write a lock-free hypridle.conf for the live session so hyprlock never triggers.
+hypridle_path = home / ".config" / "hypr" / "hypridle.conf"
+script_prefix = "/usr/lib/kanso/scripts/"
+try:
+    sys.path.insert(0, str(nextroot / "usr" / "lib" / "kanso" / "scripts"))
+    from power_policy import render_hypridle_config
+    hypridle_text = render_hypridle_config(
+        idle_cfg,
+        script_prefix=script_prefix,
+        allow_lock=False,
+    )
+except Exception:
+    lines = [
+        "general {",
+        f"    after_sleep_cmd = python {script_prefix}desktop_session.py --recover",
+        "}",
+    ]
+    screensaver_sec = int(idle_cfg.get("screensaver") or 0)
+    screen_sec = int(idle_cfg.get("screen") or 0)
+    if screensaver_sec and (not screen_sec or screensaver_sec < screen_sec):
+        lines += [
+            "",
+            "listener {",
+            f"    timeout = {screensaver_sec}",
+            f"    on-timeout = python {script_prefix}idle_scene.py",
+            '    on-resume = pkill -u $USER -f "^python .*[/]scripts/idle_scene.py$"',
+            "}",
+        ]
+    if screen_sec:
+        lines += [
+            "",
+            "listener {",
+            f"    timeout = {screen_sec}",
+            '    on-timeout = hyprctl dispatch \'hl.dsp.dpms({ action = "disable" })\'',
+            '    on-resume = hyprctl dispatch \'hl.dsp.dpms({ action = "enable" })\'',
+            "}",
+        ]
+    hypridle_text = "\n".join(lines) + "\n"
+hypridle_path.write_text(hypridle_text, encoding="utf-8")
+hypridle_path.chmod(0o644)
 
 # Ensure GTK3/GTK4 always start with an installed icon theme in the live session.
 for gtk_ver in ("gtk-3.0", "gtk-4.0"):
