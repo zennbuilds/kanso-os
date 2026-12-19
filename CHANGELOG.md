@@ -4,6 +4,8 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+- Improve Night Light reliability by increasing `hyprsunset` startup wait to 3.5s and surfacing a clear error/tooltip when `hyprsunset` cannot start or is unsupported on the active display.
+
 ## [0.1.1] - 2026-12-18
 
 - Declutter the Kanso App Launcher by removing synthetic terminal CLI agent entries (`* · agent`) and filtering noisy transitive Arch/Qt/OpenJDK/CLI utilities (`qv4l2`, `qvidcap`, `qt6ct`, `kvantummanager`, `lstopo`, `avahi`/`bssh`/`bvnc`, `htop`, `vim`, `r`, OpenJDK console/shell tools) unless explicitly overridden by the user.

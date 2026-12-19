@@ -486,6 +486,11 @@ impl ShellRuntime {
             night_light::toggle_async(scripts_night.clone(), move |status| {
                 if let Some(rt) = rt_done.upgrade() {
                     rt.bars.borrow_mut().apply_night_light_state(status.enabled);
+                    if !status.available {
+                        let msg = "Night light unavailable (hyprsunset did not start or is unsupported on this display).";
+                        rt.report_error(msg);
+                        rt.bars.borrow().set_night_light_unavailable(msg);
+                    }
                 }
             });
         });

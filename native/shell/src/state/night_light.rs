@@ -19,7 +19,7 @@ const SYSTEMD_BUS: &str = "org.freedesktop.systemd1";
 const SYSTEMD_PATH: &str = "/org/freedesktop/systemd1";
 const SYSTEMD_MGR_IFACE: &str = "org.freedesktop.systemd1.Manager";
 const DBUS_TIMEOUT_MS: i32 = 1500;
-const STARTUP_WAIT: Duration = Duration::from_millis(1500);
+const STARTUP_WAIT: Duration = Duration::from_millis(3500);
 const POLL_STEP: Duration = Duration::from_millis(25);
 
 static TOGGLE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -151,6 +151,7 @@ fn toggle_sync() -> NightLightStatus {
     let mut current = status();
     if !current.available {
         if !start_unit_dbus() {
+            eprintln!("Night light could not start {UNIT_NAME} over session D-Bus.");
             return current;
         }
         let deadline = Instant::now() + STARTUP_WAIT;
@@ -162,6 +163,7 @@ fn toggle_sync() -> NightLightStatus {
             }
         }
         if !current.available {
+            eprintln!("Night light backend ({UNIT_NAME}) did not expose .hyprsunset.sock in time.");
             return current;
         }
     }
@@ -174,7 +176,13 @@ fn toggle_sync() -> NightLightStatus {
     } else {
         format!("temperature {}", configured_kelvin())
     };
-    let _ = ipc_on(&path, &cmd);
+    let reply = ipc_on(&path, &cmd);
+    if reply.as_deref() != Some("ok") {
+        eprintln!(
+            "Night light backend rejected '{cmd}': {}",
+            reply.as_deref().unwrap_or("no response")
+        );
+    }
     status()
 }
 
