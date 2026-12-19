@@ -751,6 +751,12 @@ class KansoBetaHardwareHardeningTest(unittest.TestCase):
             )
             self.assertEqual(cmd_proc.returncode, 0, cmd_proc.stderr)
             self.assertIn("verify_media: true", cmd_proc.stdout)
+            fake_cmdline.write_text("quiet foo.kanso.verify_live=1 loglevel=3\n", encoding="utf-8")
+            neg_proc = subprocess.run(
+                ["bash", str(script), "--dry-run"], capture_output=True, text=True, env=env, check=False
+            )
+            self.assertEqual(neg_proc.returncode, 0, neg_proc.stderr)
+            self.assertIn("verify_media: false", neg_proc.stdout)
         text = script.read_text(encoding="utf-8")
         self.assertIn("flock -n", text)
         self.assertIn("already starting", text)

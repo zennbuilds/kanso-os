@@ -27,7 +27,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ "${VERIFY}" -eq 0 && -r "${PROC_CMDLINE}" ]] && grep -qw 'kanso\.verify_live=1' "${PROC_CMDLINE}" 2>/dev/null; then
+if [[ "${VERIFY}" -eq 0 && -r "${PROC_CMDLINE}" ]] && grep -Eq '(^|[[:space:]])kanso\.verify_live=1([[:space:]]|$)' "${PROC_CMDLINE}" 2>/dev/null; then
   VERIFY=1
 fi
 
