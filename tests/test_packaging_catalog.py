@@ -118,14 +118,17 @@ class TestKansoPkgbuildSuite(unittest.TestCase):
         self.assertIn("/usr/bin/kanso\"", pkgbuild_code)
         self.assertIn("/usr/bin/kanso-store\"", pkgbuild_code)
         self.assertIn("/usr/lib/kanso/libexec/kanso_pkg_helper.py", pkgbuild_code)
-        self.assertIn("ai.openclaw.Desktop.desktop", pkgbuild_code)
+        self.assertNotIn("ai.openclaw.Desktop.desktop", pkgbuild_code)
+        self.assertIn("org.kanso_os.Backup.svg", pkgbuild_code)
+        self.assertIn("org.kanso_os.TaskManager.svg", pkgbuild_code)
+        self.assertIn("Icon=org.kanso_os.TaskManager", pkgbuild_code)
         # Runtime CLI/flag alignment with internal-rename.
         self.assertIn('exec /usr/lib/kanso/scripts/desktop_menu.sh "$@"', pkgbuild_code)
         self.assertIn("Exec=/usr/bin/kanso-settings --page backup", pkgbuild_code)
         self.assertNotIn("--backup-only", pkgbuild_code)
         self.assertIn('exec /usr/bin/python /usr/lib/kanso/scripts/openclaw_runtime.py "$@"', pkgbuild_code)
         self.assertIn('exec /usr/bin/python /usr/lib/kanso/scripts/openclaw_app.py "$@"', pkgbuild_code)
-        self.assertIn("Exec=/usr/bin/kanso-openclaw-ui", pkgbuild_code)
+        self.assertNotIn("Exec=/usr/bin/kanso-openclaw-ui", pkgbuild_code)
         # Packaged systemd user units must rewrite Stow dev paths to /usr/lib/kanso/scripts/.
         self.assertIn(
             "sed 's|%h/\\.local/share/kanso/source/scripts/|/usr/lib/kanso/scripts/|g'",

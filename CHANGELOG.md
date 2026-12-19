@@ -5,6 +5,7 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 ## [Unreleased]
 
 - Skip full SHA-256 media verification by default on Try Kanso Live boots (`kanso-try-live`), while keeping installer verification enabled and adding an opt-in `--verify` flag / `Verify media & Try Live` boot entry (`kanso.verify_live=1`).
+- Declutter the App Launcher by stopping unconditional packaging of `ai.openclaw.Desktop.desktop` (still registered dynamically when OpenClaw is enabled), hiding OS-managed utility applets (`blueman-manager`, `nm-connection-editor`, `pavucontrol` / `org.pulseaudio.pavucontrol`, `tuned-gui`) unless overridden by the user, and shipping cohesive `org.kanso_os.Backup` and `org.kanso_os.TaskManager` icons in `kanso-settings`.
 
 ## [0.1.1] - 2026-12-18
 
