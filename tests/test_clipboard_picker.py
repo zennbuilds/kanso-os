@@ -581,15 +581,22 @@ class DetectMimeTests(unittest.TestCase):
 
 class PowerMenuUXTests(unittest.TestCase):
     def test_power_entries_group_safe_before_danger_with_unique_shortcuts(self):
+        from unittest.mock import patch
         import gtk_menu
+        import kanso_paths
 
-        entries = gtk_menu.power_entries(Path("/tmp/state"), Path("/tmp/scripts"))
+        with patch.object(kanso_paths, "is_live_session", return_value=False):
+            entries = gtk_menu.power_entries(Path("/tmp/state"), Path("/tmp/scripts"))
         names = [e.name for e in entries]
         self.assertEqual(names, ["Lock", "Suspend", "Hibernate", "Logout", "Reboot", "Shutdown"])
         self.assertEqual([e.danger for e in entries], [False, False, False, True, True, True])
         shortcuts = [e.shortcut for e in entries]
         self.assertEqual(len(shortcuts), len(set(shortcuts)))
         self.assertTrue(all(len(k) == 1 for k in shortcuts))
+
+        with patch.object(kanso_paths, "is_live_session", return_value=True):
+            live_entries = gtk_menu.power_entries(Path("/tmp/state"), Path("/tmp/scripts"))
+        self.assertNotIn("Lock", [e.name for e in live_entries])
 
 
 if __name__ == "__main__":

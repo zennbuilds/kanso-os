@@ -48,6 +48,11 @@ class AgentLauncherTests(unittest.TestCase):
             fake_app("qvidcap.desktop", "Qt V4L2 video capture utility"),
             fake_app("qt6ct.desktop", "Qt6 Settings"),
             fake_app("kvantummanager.desktop", "Kvantum Manager"),
+            fake_app("blueman-manager.desktop", "Bluetooth Manager"),
+            fake_app("nm-connection-editor.desktop", "Advanced Network Configuration"),
+            fake_app("pavucontrol.desktop", "Volume Control"),
+            fake_app("org.pulseaudio.pavucontrol.desktop", "Volume Control"),
+            fake_app("tuned-gui.desktop", "Tuned GUI"),
             fake_app("htop.desktop", "Htop", terminal=True),
             fake_app("vim.desktop", "Vim", terminal=True),
             fake_app("r.desktop", "R", terminal=True),
@@ -63,6 +68,16 @@ class AgentLauncherTests(unittest.TestCase):
         ids = {entry.app_id for entry in entries}
         self.assertEqual(ids, {"firefox.desktop", "org.kde.dolphin.desktop", "org.neovim.nvim.desktop"})
         self.assertFalse(any(entry.app_id.startswith("kanso-agent:") for entry in entries))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            override_dir = Path(tmp) / "applications"
+            override_dir.mkdir(parents=True)
+            (override_dir / "pavucontrol.desktop").write_text("[Desktop Entry]\nName=Volume Control\n", encoding="utf-8")
+            with patch.dict(os.environ, {"XDG_DATA_HOME": tmp}), \
+                    patch('gtk_menu.Gio.AppInfo.get_all', return_value=sample_apps), \
+                    patch('gtk_menu.Gio.DesktopAppInfo.new_from_filename', return_value=None):
+                overridden_ids = {entry.app_id for entry in load_applications()}
+        self.assertIn("pavucontrol.desktop", overridden_ids)
 
     def test_preview_discovers_packaged_backup_without_installing_launcher_files(self):
         with tempfile.TemporaryDirectory() as tmp, \

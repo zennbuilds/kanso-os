@@ -30,7 +30,7 @@ Every pull request automatically runs the full isolated Arch gate in `.github/wo
 
 ## Standards
 
-- **Focused PRs**: One bug fix or feature per pull request, with clear, plain UI copy for both technical and non-technical users.
+- **One PR per issue**: Keep each pull request scoped to a single bug fix or feature — do not combine multiple unrelated issues into one PR. Use clear, plain UI copy for both technical and non-technical users.
 - **High-signal tests**:
   - A bug-fix test must fail before your fix and pass with it.
   - Avoid brittle change-detectors (snapshotting file lists, exact counts, or grepping lines you just added).
