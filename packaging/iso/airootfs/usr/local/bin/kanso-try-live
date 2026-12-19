@@ -12,9 +12,23 @@ LOWER_ROOT="/run/kanso-live/lower-root"
 LOWER_TRY="/run/kanso-live/lower-try"
 RW_TMPFS="/run/kanso-live/rw"
 DRY_RUN=0
+VERIFY=0
+PROC_CMDLINE="${KANSO_PROC_CMDLINE:-/proc/cmdline}"
 
-if [[ "${1:-}" == "--dry-run" ]]; then
-  DRY_RUN=1
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dry-run) DRY_RUN=1; shift ;;
+    --verify)  VERIFY=1; shift ;;
+    *)
+      echo "ERROR: Unknown option: $1" >&2
+      echo "Usage: kanso-try-live [--dry-run] [--verify]" >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [[ "${VERIFY}" -eq 0 && -r "${PROC_CMDLINE}" ]] && grep -Eq '(^|[[:space:]])kanso\.verify_live=1([[:space:]]|$)' "${PROC_CMDLINE}" 2>/dev/null; then
+  VERIFY=1
 fi
 
 verify_checksum() {
@@ -30,6 +44,7 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
   echo "  root_sfs: ${ROOT_SFS}"
   echo "  try_sfs: ${TRY_SFS}"
   echo "  overlay_target: ${NEXTROOT}"
+  echo "  verify_media: $([[ "${VERIFY}" -eq 1 ]] && echo true || echo false)"
   echo "  transition: systemctl soft-reboot"
   exit 0
 fi
@@ -71,9 +86,11 @@ cleanup_on_error() {
 }
 trap cleanup_on_error ERR
 
-echo "Verifying Kanso OS live images..."
-verify_checksum "${ROOT_SFS}"
-verify_checksum "${TRY_SFS}"
+if [[ "${VERIFY}" -eq 1 ]]; then
+  echo "Verifying Kanso OS live images..."
+  verify_checksum "${ROOT_SFS}"
+  verify_checksum "${TRY_SFS}"
+fi
 
 mkdir -p "${LOWER_ROOT}" "${LOWER_TRY}" "${RW_TMPFS}" "${NEXTROOT}"
 

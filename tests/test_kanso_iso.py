@@ -736,10 +736,36 @@ class KansoBetaHardwareHardeningTest(unittest.TestCase):
             proc = subprocess.run(["bash", str(script), "--dry-run"], capture_output=True, text=True, check=False)
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("soft-reboot", proc.stdout)
+            self.assertIn("verify_media: false", proc.stdout)
+        verify_proc = subprocess.run(
+            ["bash", str(script), "--dry-run", "--verify"], capture_output=True, text=True, check=False
+        )
+        self.assertEqual(verify_proc.returncode, 0, verify_proc.stderr)
+        self.assertIn("verify_media: true", verify_proc.stdout)
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_cmdline = Path(tmp) / "cmdline"
+            fake_cmdline.write_text("quiet kanso.verify_live=1 loglevel=3\n", encoding="utf-8")
+            env = {**os.environ, "KANSO_PROC_CMDLINE": str(fake_cmdline)}
+            cmd_proc = subprocess.run(
+                ["bash", str(script), "--dry-run"], capture_output=True, text=True, env=env, check=False
+            )
+            self.assertEqual(cmd_proc.returncode, 0, cmd_proc.stderr)
+            self.assertIn("verify_media: true", cmd_proc.stdout)
+            fake_cmdline.write_text("quiet foo.kanso.verify_live=1 loglevel=3\n", encoding="utf-8")
+            neg_proc = subprocess.run(
+                ["bash", str(script), "--dry-run"], capture_output=True, text=True, env=env, check=False
+            )
+            self.assertEqual(neg_proc.returncode, 0, neg_proc.stderr)
+            self.assertIn("verify_media: false", neg_proc.stdout)
         text = script.read_text(encoding="utf-8")
         self.assertIn("flock -n", text)
         self.assertIn("already starting", text)
         self.assertIn("exec 9>&-", text)
+        efi_verify = (ISO_DIR / "efiboot" / "loader" / "entries" / "03-kanso-iso-verify.conf").read_text(encoding="utf-8")
+        self.assertIn("kanso.verify_live=1", efi_verify)
+        sys_cfg = (ISO_DIR / "syslinux" / "kanso_sys.cfg").read_text(encoding="utf-8")
+        self.assertIn("LABEL kanso_verify", sys_cfg)
+        self.assertIn("kanso.verify_live=1", sys_cfg)
 
 
 class KansoInstallerSafetyAuditTest(unittest.TestCase):

@@ -4,6 +4,8 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+- Skip full SHA-256 media verification by default on Try Kanso Live boots (`kanso-try-live`), while keeping installer verification enabled and adding an opt-in `--verify` flag / `Verify media & Try Live` boot entry (`kanso.verify_live=1`).
+
 ## [0.1.1] - 2026-12-18
 
 - Declutter the Kanso App Launcher by removing synthetic terminal CLI agent entries (`* · agent`) and filtering noisy transitive Arch/Qt/OpenJDK/CLI utilities (`qv4l2`, `qvidcap`, `qt6ct`, `kvantummanager`, `lstopo`, `avahi`/`bssh`/`bvnc`, `htop`, `vim`, `r`, OpenJDK console/shell tools) unless explicitly overridden by the user.
