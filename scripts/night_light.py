@@ -9,6 +9,7 @@ import subprocess
 import time
 
 UNIT = 'kanso-night-light.service'
+STARTUP_TIMEOUT_S = 3.5
 
 
 def ipc(*args):
@@ -68,14 +69,16 @@ def _toggle():
             # start resolves its installed file and remains a checked operation.
             subprocess.run(['systemctl', '--user', verb, UNIT], check=verb == 'start',
                            capture_output=True, text=True, timeout=2)
-        deadline = time.monotonic() + 1.5
+        deadline = time.monotonic() + STARTUP_TIMEOUT_S
         while time.monotonic() < deadline:
             current = status()
             if current['available']:
                 break
             time.sleep(.05)
         if not current['available']:
-            raise RuntimeError('Night light could not start. Check the night-light service in the session journal.')
+            raise RuntimeError(
+                'Night light could not start. Check kanso-night-light.service in the session journal.'
+            )
     if current['enabled'] is None:
         raise RuntimeError('The night-light backend cannot report its state. Update hyprsunset.')
     response = ipc('identity') if current['enabled'] else ipc('temperature', temperature())

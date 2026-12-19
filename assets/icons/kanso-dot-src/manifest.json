@@ -469,6 +469,7 @@
       "name": "utilities-system-monitor",
       "spectrum_role": "mint",
       "aliases": [
+        "org.kanso_os.TaskManager",
         "org.gnome.SystemMonitor",
         "btop",
         "htop",

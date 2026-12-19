@@ -1635,6 +1635,13 @@ impl BarManager {
         }
     }
 
+    /// Surface an honest tooltip on the Night Light button when `hyprsunset` is unavailable.
+    pub fn set_night_light_unavailable(&self, message: &str) {
+        for bar in &self.bars {
+            BarWindow::set_tooltip(bar.status_button(StatusSlot::Night), message);
+        }
+    }
+
     /// Immediately update the Keep Awake bar button icon, style class, and tooltip across all monitors.
     pub fn apply_keep_awake_state(&mut self, awake: bool) {
         self.last_status.awake = awake;

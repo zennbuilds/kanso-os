@@ -354,8 +354,14 @@ class Preferences:
         prefix = kanso_paths.hypr_script_prefix(repo=self.repo) if kanso_paths is not None else '$HOME/.local/share/kanso/source/scripts/'
         atomic_write(hypr_dir / 'kanso-settings.lua', '\n'.join(lines) + '\n')
         idle = data.get('idle', {'lock': 300, 'screen': 600, 'sleep': 1800})
+        allow_lock = not (kanso_paths is not None and kanso_paths.is_live_session())
         locker = f'pidof hyprlock || python {prefix}render_hyprlock.py --lock'
-        content = f'general {{\n    lock_cmd = {locker}\n    before_sleep_cmd = {locker}\n    after_sleep_cmd = python {prefix}desktop_session.py --recover\n}}\n'
+        general_lines = []
+        if allow_lock:
+            general_lines.append(f'    lock_cmd = {locker}')
+            general_lines.append(f'    before_sleep_cmd = {locker}')
+        general_lines.append(f'    after_sleep_cmd = python {prefix}desktop_session.py --recover')
+        content = 'general {\n' + '\n'.join(general_lines) + '\n}\n'
         for key, action, resume in (
             ('screensaver', f'python {prefix}idle_scene.py', '    on-resume = pkill -u $USER -f \"^python .*[/]scripts/idle_scene.py$\"\n'),
             ('lock', locker, ''),
@@ -363,6 +369,8 @@ class Preferences:
             ('sleep', f'{prefix}sleep_laptop.sh suspend-then-hibernate', ''),
             ('hibernate', f'{prefix}power_transition.sh hibernate', ''),
         ):
+            if key == 'lock' and not allow_lock:
+                continue
             if idle.get(key, 0) and not (key == 'sleep' and idle.get('hibernate', 0)):
                 content += f'\nlistener {{\n    timeout = {idle[key]}\n    on-timeout = {action}\n{resume}}}\n'
         atomic_write(hypr_dir / 'hypridle.conf', content)
