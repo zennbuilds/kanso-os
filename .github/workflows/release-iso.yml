@@ -279,12 +279,10 @@ jobs:
           lines = [
               f"### Get Kanso OS {ver}!",
               "",
-              "| Option | Details |",
-              "|---|---|",
-              f"| **Live & Installer ISO (`x86_64`)** | [{iso_name}](https://kanso-os.pages.dev/download/{iso_name}) (`{size_gb:.2f} GB`) · [Website](https://kanso-os.pages.dev/#download) |",
-              f"| **SHA-256** | `{sha}` ([.sha256](https://kanso-os.pages.dev/download/{iso_name}.sha256)) |",
-              "| **Try in a VM (no USB needed)** | [kanso-try](https://github.com/zennbuilds/kanso-lab#try-kanso-os-in-a-vm) (Linux, Windows, Intel macOS) |",
-              "| **Upgrade existing installs** | Run `kanso update` or open **Kanso Store → Updates** |",
+              f"- **Live & Installer ISO (`x86_64`):** [{iso_name}](https://kanso-os.pages.dev/download/{iso_name}) (`{size_gb:.2f} GB`) · [Website](https://kanso-os.pages.dev/#download)",
+              f"- **SHA-256:** `{sha}` ([.sha256](https://kanso-os.pages.dev/download/{iso_name}.sha256))",
+              "- **Try in a VM (no USB needed):** [kanso-try](https://github.com/zennbuilds/kanso-lab#try-kanso-os-in-a-vm) (Linux, Windows, Intel macOS)",
+              "- **Upgrade existing installs:** Run `kanso update` or open **Kanso Store → Updates**",
               "",
           ]
           if section:
