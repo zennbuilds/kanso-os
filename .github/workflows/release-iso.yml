@@ -277,9 +277,9 @@ jobs:
           section = m.group(1).strip() if m else ""
 
           lines = [
-              f"### Get Kanso OS {ver}",
+              f"### Get Kanso OS {ver}!",
               "",
-              "| | |",
+              "| Option | Details |",
               "|---|---|",
               f"| **Live & Installer ISO (`x86_64`)** | [{iso_name}](https://kanso-os.pages.dev/download/{iso_name}) (`{size_gb:.2f} GB`) · [Website](https://kanso-os.pages.dev/#download) |",
               f"| **SHA-256** | `{sha}` ([.sha256](https://kanso-os.pages.dev/download/{iso_name}.sha256)) |",
