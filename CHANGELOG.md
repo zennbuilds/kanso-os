@@ -4,7 +4,10 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
-- Improve Night Light reliability by increasing `hyprsunset` startup wait to 3.5s and surfacing a clear error/tooltip when `hyprsunset` cannot start or is unsupported on the active display.
+- Skip full SHA-256 media verification by default on Try Kanso Live boots (`kanso-try-live`), while keeping installer verification enabled and adding an opt-in `--verify` flag / `Verify media & Try Live` boot entry (`kanso.verify_live=1`).
+- Declutter the App Launcher by stopping unconditional packaging of `ai.openclaw.Desktop.desktop` (still registered dynamically when OpenClaw is enabled), hiding OS-managed utility applets (`blueman-manager`, `nm-connection-editor`, `pavucontrol` / `org.pulseaudio.pavucontrol`, `tuned-gui`) unless overridden by the user, and shipping cohesive `org.kanso_os.Backup` and `org.kanso_os.TaskManager` icons in `kanso-settings`.
+- Disable idle and manual `hyprlock` screen locking in the passwordless Live ISO session (`kanso-try-live`, `power_policy.render_hypridle_config`, `power_daemon.py`, `settings_backend.py`, `render_hyprlock.py`, and the power menu in `gtk_menu.py`) without affecting installed systems.
+- Improve Night Light reliability by increasing `hyprsunset` startup wait to 3.5s and surfacing a clear error/tooltip (persisted across status refreshes until Night Light succeeds) when `hyprsunset` cannot start or is unsupported on the active display.
 
 ## [0.1.1] - 2026-12-18
 

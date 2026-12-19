@@ -197,6 +197,7 @@ def _application_dirs_stamp() -> tuple[tuple[str, int], ...]:
 HIDDEN_LAUNCHER_APP_IDS: frozenset[str] = frozenset({
     "assistant.desktop",
     "avahi-discover.desktop",
+    "blueman-manager.desktop",
     "bssh.desktop",
     "bvnc.desktop",
     "cmake-gui.desktop",
@@ -205,12 +206,16 @@ HIDDEN_LAUNCHER_APP_IDS: frozenset[str] = frozenset({
     "kvantummanager.desktop",
     "linguist.desktop",
     "lstopo.desktop",
+    "nm-connection-editor.desktop",
     "org.gnupg.pinentry-qt.desktop",
+    "org.pulseaudio.pavucontrol.desktop",
+    "pavucontrol.desktop",
     "qdbusviewer.desktop",
     "qt6ct.desktop",
     "qv4l2.desktop",
     "qvidcap.desktop",
     "r.desktop",
+    "tuned-gui.desktop",
     "uxterm.desktop",
     "vim.desktop",
     "xgps.desktop",
@@ -372,15 +377,20 @@ def load_themes(themes_dir: Path, state_dir: Path) -> tuple[list[ThemeEntry], st
 
 
 def power_entries(state_dir: Path, script_dir: Path) -> list[PowerEntry]:
-    return [
-        PowerEntry(
-            "Lock",
-            "Secure this session",
-            "system-lock-screen-symbolic",
-            ("hyprlock", "--config", str(state_dir / "hyprlock.conf")),
-            False,
-            "L",
-        ),
+    import kanso_paths
+    entries: list[PowerEntry] = []
+    if not kanso_paths.is_live_session():
+        entries.append(
+            PowerEntry(
+                "Lock",
+                "Secure this session",
+                "system-lock-screen-symbolic",
+                ("hyprlock", "--config", str(state_dir / "hyprlock.conf")),
+                False,
+                "L",
+            )
+        )
+    entries.extend([
         PowerEntry(
             "Suspend",
             "Sleep until you return",
@@ -421,7 +431,8 @@ def power_entries(state_dir: Path, script_dir: Path) -> list[PowerEntry]:
             True,
             "P",
         ),
-    ]
+    ])
+    return entries
 
 
 class KansoMenu(Gtk.Application):

@@ -1,14 +1,14 @@
 ---
 name: Bug report
 about: Report a problem with Kanso OS (include version and hardware so we can reproduce it)
-title: "[beta] "
+title: "[Bug]: "
 labels: bug
 assignees: ""
 ---
 
 ## Kanso version and build
 
-- Exact version (e.g. `0.1.0-beta.1` — Settings → System, or `VERSION_ID` in `/etc/os-release`):
+- Exact version (e.g. `0.1.1` — Settings → About, `kanso status`, or `VERSION_ID` in `/etc/os-release`):
 - ISO checksum verified with `sha256sum -c`? (yes/no)
 
 ## Installation method

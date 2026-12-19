@@ -190,7 +190,16 @@ set -Eeuo pipefail
 exec /usr/bin/python /usr/lib/kanso/scripts/kanso_welcome.py "$@"
 WRAPPER
 
-  # 6. Desktop entries under neutral org.kanso_os.* namespace (plus OpenClaw Control UI).
+  # 6. Desktop entries and app icons under neutral org.kanso_os.* namespace.
+  # OpenClaw Control UI registers its user-level desktop entry dynamically when enabled.
+  install -dm755 "${pkgdir}/usr/share/icons/hicolor/scalable/apps"
+  local app_icon
+  for app_icon in org.kanso_os.Backup.svg org.kanso_os.TaskManager.svg; do
+    if [[ -f "${src}/configs/kanso/.local/share/icons/hicolor/scalable/apps/${app_icon}" ]]; then
+      install -Dm644 "${src}/configs/kanso/.local/share/icons/hicolor/scalable/apps/${app_icon}" \
+        "${pkgdir}/usr/share/icons/hicolor/scalable/apps/${app_icon}"
+    fi
+  done
   install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/org.kanso_os.Welcome.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
@@ -245,20 +254,9 @@ Type=Application
 Name=Kanso Task Manager
 Comment=Monitor processes, CPU, memory, and power usage on Kanso OS
 Exec=/usr/bin/kanso-task-manager
-Icon=utilities-system-monitor
+Icon=org.kanso_os.TaskManager
 Categories=System;Monitor;
 StartupWMClass=org.kanso_os.TaskManager
-DESKTOP
-
-  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/ai.openclaw.Desktop.desktop" <<'DESKTOP'
-[Desktop Entry]
-Type=Application
-Name=OpenClaw Control UI
-Comment=Manage local OpenClaw personal companion sessions on Kanso OS
-Exec=/usr/bin/kanso-openclaw-ui
-Icon=ai.openclaw.Desktop
-Categories=Utility;Network;
-StartupWMClass=ai.openclaw.Desktop
 DESKTOP
 
   chmod -R u+rwX,go+rX,go-w "${pkgdir}"

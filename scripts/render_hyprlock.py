@@ -217,6 +217,13 @@ label {{
 
 def launch(state_dir: Path) -> int:
     try:
+        import kanso_paths
+        if kanso_paths.is_live_session():
+            print("Screen locking is disabled in the Kanso OS live session.", file=sys.stderr)
+            return 0
+    except Exception:
+        pass
+    try:
         from clipboard_store import notify_clipboard_picker
         notify_clipboard_picker("screen-locked")
     except Exception:

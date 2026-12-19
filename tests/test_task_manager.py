@@ -52,7 +52,9 @@ class TaskManagerNativeTests(unittest.TestCase):
         entry = cp['Desktop Entry']
         self.assertEqual(entry['Exec'], 'kanso-task-manager')
         self.assertEqual(entry['StartupWMClass'], 'org.kanso_os.TaskManager')
-        self.assertEqual(entry['Icon'], 'utilities-system-monitor-symbolic')
+        self.assertEqual(entry['Icon'], 'org.kanso_os.TaskManager')
+        self.assertTrue((REPO / 'configs/kanso/.local/share/icons/hicolor/scalable/apps/org.kanso_os.TaskManager.svg').is_file())
+        self.assertTrue((REPO / 'configs/kanso/.local/share/icons/hicolor/scalable/apps/org.kanso_os.Backup.svg').is_file())
 
     def test_native_dump_json_via_task_manager_sh(self) -> None:
         bin_path = _resolve_test_kanso_shell_bin()

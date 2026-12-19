@@ -1,5 +1,5 @@
 ## Summary
-<!-- Briefly describe what changed and why. Keep one bug fix or feature per PR. -->
+<!-- Briefly describe what changed and why. One PR per issue — do not combine multiple unrelated issues into a single pull request. -->
 
 Fixes #
 
