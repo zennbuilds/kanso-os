@@ -124,3 +124,18 @@ class NightStrengthTests(unittest.TestCase):
             ipc.return_value = None
             with self.assertRaises(RuntimeError):
                 night_light.apply_strength()
+
+    def test_startup_timeout_reports_clear_error_without_shader_fallback(self):
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.dict(os.environ, {'XDG_RUNTIME_DIR': directory}), \
+                patch.object(night_light, 'status', return_value={'available': False, 'enabled': False}), \
+                patch.object(night_light.shutil, 'which', return_value='/usr/bin/hyprsunset'), \
+                patch.object(night_light.subprocess, 'run') as run, \
+                patch.object(night_light.time, 'monotonic', side_effect=[0.0, 0.1, 4.0]), \
+                patch.object(night_light.time, 'sleep'):
+            with self.assertRaisesRegex(RuntimeError, 'kanso-night-light.service'):
+                night_light.toggle()
+            self.assertEqual([c.args[0] for c in run.call_args_list], [
+                ['systemctl', '--user', 'reset-failed', night_light.UNIT],
+                ['systemctl', '--user', 'start', night_light.UNIT],
+            ])

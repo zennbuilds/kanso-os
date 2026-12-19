@@ -100,6 +100,17 @@ pub fn workspace_swoosh_direction(prev_selected: Option<i64>, selected: i64) -> 
     }
 }
 
+/// Resolve the Night Light button tooltip, preserving any unavailable error until re-enabled.
+pub fn night_light_tooltip(night_enabled: bool, unavailable: Option<&str>) -> &str {
+    if night_enabled {
+        "Disable night light"
+    } else if let Some(message) = unavailable {
+        message
+    } else {
+        "Enable night light"
+    }
+}
+
 /// Bind capture-phase press `GestureClick(button=1)` with 120ms debounce while deduplicating the
 /// trailing `Button::clicked` signal so press-to-release >120ms never double-toggles a popup.
 pub fn bind_bar_click<F: Fn() + 'static>(button: &gtk4::Button, callback: F) {
@@ -353,6 +364,7 @@ pub struct BarManager {
     pub urgent_windows: HashSet<String>,
     pub last_hypr: Option<HyprSnapshot>,
     pub last_status: BarStatusSnapshot,
+    pub night_unavailable: Option<String>,
 }
 
 impl BarManager {
@@ -388,6 +400,7 @@ impl BarManager {
             urgent_windows: HashSet::new(),
             last_hypr: None,
             last_status: BarStatusSnapshot::default(),
+            night_unavailable: None,
         }
     }
 
@@ -1613,16 +1626,15 @@ impl BarManager {
     /// Immediately update the Night Light bar button icon and tooltip across all monitors.
     pub fn apply_night_light_state(&mut self, night_enabled: bool) {
         self.last_status.night_enabled = night_enabled;
+        if night_enabled {
+            self.night_unavailable = None;
+        }
         let icon = if night_enabled {
             "kanso-moon-symbolic"
         } else {
             "kanso-sun-symbolic"
         };
-        let tooltip = if night_enabled {
-            "Disable night light"
-        } else {
-            "Enable night light"
-        };
+        let tooltip = night_light_tooltip(night_enabled, self.night_unavailable.as_deref());
         for bar in &self.bars {
             bar.set_status_icon(
                 StatusSlot::Night,
@@ -1633,6 +1645,20 @@ impl BarManager {
             );
             BarWindow::set_tooltip(bar.status_button(StatusSlot::Night), tooltip);
         }
+    }
+
+    /// Surface an honest tooltip on the Night Light button when `hyprsunset` is unavailable.
+    /// Persists across subsequent status refreshes until Night Light succeeds.
+    pub fn set_night_light_unavailable(&mut self, message: &str) {
+        self.night_unavailable = Some(message.to_owned());
+        for bar in &self.bars {
+            BarWindow::set_tooltip(bar.status_button(StatusSlot::Night), message);
+        }
+    }
+
+    /// Clear any persisted Night Light unavailable tooltip after the backend responds again.
+    pub fn clear_night_light_unavailable(&mut self) {
+        self.night_unavailable = None;
     }
 
     /// Immediately update the Keep Awake bar button icon, style class, and tooltip across all monitors.
@@ -1837,5 +1863,14 @@ mod tests {
         assert_eq!(workspace_swoosh_direction(Some(2), 2), None);
         assert_eq!(workspace_swoosh_direction(Some(1), 3), Some(1));
         assert_eq!(workspace_swoosh_direction(Some(4), 2), Some(-1));
+    }
+
+    #[test]
+    fn night_light_tooltip_preserves_unavailable_message_until_enabled() {
+        let msg = "Night light unavailable";
+        assert_eq!(night_light_tooltip(false, None), "Enable night light");
+        assert_eq!(night_light_tooltip(false, Some(msg)), msg);
+        assert_eq!(night_light_tooltip(true, Some(msg)), "Disable night light");
+        assert_eq!(night_light_tooltip(true, None), "Disable night light");
     }
 }
