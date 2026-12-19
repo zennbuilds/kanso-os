@@ -6,6 +6,7 @@ from pathlib import Path
 
 DEFAULT_PACKAGED_SHARE = Path('/usr/share/kanso')
 DEFAULT_PACKAGED_LIB = Path('/usr/lib/kanso')
+LIVE_SESSION_MARKER = Path('/etc/kanso/live-session')
 CHECKOUT_SCRIPT_PREFIX = '$HOME/.local/share/kanso/source/scripts/'
 PACKAGED_SCRIPT_PREFIX = '/usr/lib/kanso/scripts/'
 
@@ -192,6 +193,11 @@ def pkexec_argv(helper_name: str, *args: str, repo: Path | None = None) -> list[
             return ['pkexec', '/usr/bin/bash', str(libexec_path(helper_name, repo)), *args]
         return ['pkexec', str(libexec_path(helper_name, repo)), *args]
     return ['pkexec', str(DEFAULT_PACKAGED_LIB / 'libexec' / helper_name), *args]
+
+
+def is_live_session(marker: Path | None = None) -> bool:
+    """Return True inside the ephemeral Kanso OS Live ISO session."""
+    return (LIVE_SESSION_MARKER if marker is None else Path(marker)).is_file()
 
 
 def hypr_script_prefix(repo: Path | None = None) -> str:

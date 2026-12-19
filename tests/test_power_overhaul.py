@@ -203,6 +203,34 @@ class PowerPolicyCapabilityTests(unittest.TestCase):
         self.assertNotIn('reduce_effects_on_battery', validated)
         self.assertEqual(validated['lower_refresh_profiles'], ['power-saver'])
 
+    def test_hypridle_omits_locking_when_disallowed_for_live_session(self):
+        from unittest.mock import patch
+        import kanso_paths
+        import render_hyprlock
+        locked = power_policy.render_hypridle_config({'screensaver': 60, 'lock': 300, 'screen': 600, 'sleep': 1800})
+        live = power_policy.render_hypridle_config(
+            {'screensaver': 60, 'lock': 300, 'screen': 600, 'sleep': 1800},
+            allow_lock=False,
+        )
+        self.assertIn('lock_cmd =', locked)
+        self.assertIn('before_sleep_cmd =', locked)
+        self.assertIn('timeout = 300', locked)
+        self.assertNotIn('lock_cmd', live)
+        self.assertNotIn('before_sleep_cmd', live)
+        self.assertNotIn('render_hyprlock.py', live)
+        self.assertIn('after_sleep_cmd', live)
+        self.assertIn('timeout = 60', live)
+        self.assertIn('timeout = 600', live)
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / 'live-session'
+            self.assertFalse(kanso_paths.is_live_session(marker))
+            marker.write_text('KANSO_LIVE_SESSION=1\n', encoding='utf-8')
+            self.assertTrue(kanso_paths.is_live_session(marker))
+            with patch.object(kanso_paths, 'is_live_session', return_value=True), \
+                    patch('render_hyprlock.subprocess.call') as call:
+                self.assertEqual(render_hyprlock.launch(Path(tmp)), 0)
+                call.assert_not_called()
+
 
 class ThermalGuardTests(unittest.TestCase):
     def test_adaptive_throttle_boost_cap_and_clean_recovery(self):

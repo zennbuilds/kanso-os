@@ -288,6 +288,7 @@ class PowerAutomator:
                 dim_on_battery=bool(power['dim_on_battery'] or is_ultra),
                 on_battery=(on_battery or is_ultra),
                 script_prefix=kanso_paths.hypr_script_prefix(repo=self.repo),
+                allow_lock=not kanso_paths.is_live_session(),
             )
             hypridle_path = kanso_paths.hypr_dir(repo=self.repo) / 'hypridle.conf'
             if hypridle_path.parent.is_dir():

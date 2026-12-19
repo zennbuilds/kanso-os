@@ -377,15 +377,20 @@ def load_themes(themes_dir: Path, state_dir: Path) -> tuple[list[ThemeEntry], st
 
 
 def power_entries(state_dir: Path, script_dir: Path) -> list[PowerEntry]:
-    return [
-        PowerEntry(
-            "Lock",
-            "Secure this session",
-            "system-lock-screen-symbolic",
-            ("hyprlock", "--config", str(state_dir / "hyprlock.conf")),
-            False,
-            "L",
-        ),
+    import kanso_paths
+    entries: list[PowerEntry] = []
+    if not kanso_paths.is_live_session():
+        entries.append(
+            PowerEntry(
+                "Lock",
+                "Secure this session",
+                "system-lock-screen-symbolic",
+                ("hyprlock", "--config", str(state_dir / "hyprlock.conf")),
+                False,
+                "L",
+            )
+        )
+    entries.extend([
         PowerEntry(
             "Suspend",
             "Sleep until you return",
@@ -426,7 +431,8 @@ def power_entries(state_dir: Path, script_dir: Path) -> list[PowerEntry]:
             True,
             "P",
         ),
-    ]
+    ])
+    return entries
 
 
 class KansoMenu(Gtk.Application):

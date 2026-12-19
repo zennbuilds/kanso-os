@@ -761,6 +761,8 @@ class KansoBetaHardwareHardeningTest(unittest.TestCase):
         self.assertIn("flock -n", text)
         self.assertIn("already starting", text)
         self.assertIn("exec 9>&-", text)
+        self.assertIn('idle_cfg["lock"] = 0', text)
+        self.assertIn("allow_lock=False", text)
         efi_verify = (ISO_DIR / "efiboot" / "loader" / "entries" / "03-kanso-iso-verify.conf").read_text(encoding="utf-8")
         self.assertIn("kanso.verify_live=1", efi_verify)
         sys_cfg = (ISO_DIR / "syslinux" / "kanso_sys.cfg").read_text(encoding="utf-8")

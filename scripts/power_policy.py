@@ -791,16 +791,16 @@ def render_hypridle_config(
     dim_on_battery: bool = False,
     on_battery: bool = False,
     script_prefix: str = '$HOME/.local/share/kanso/source/scripts/',
+    allow_lock: bool = True,
 ) -> str:
     """Render hypridle.conf with optional smooth pre-sleep dim listener on battery."""
     locker = f'pidof hyprlock || python {script_prefix}render_hyprlock.py --lock'
-    content = (
-        f'general {{\n'
-        f'    lock_cmd = {locker}\n'
-        f'    before_sleep_cmd = {locker}\n'
-        f'    after_sleep_cmd = python {script_prefix}desktop_session.py --recover\n'
-        f'}}\n'
-    )
+    general_lines = []
+    if allow_lock:
+        general_lines.append(f'    lock_cmd = {locker}')
+        general_lines.append(f'    before_sleep_cmd = {locker}')
+    general_lines.append(f'    after_sleep_cmd = python {script_prefix}desktop_session.py --recover')
+    content = 'general {\n' + '\n'.join(general_lines) + '\n}\n'
     if on_battery and dim_on_battery:
         screen_sec = idle.get('screen', 0)
         dim_sec = max(30, screen_sec // 2) if screen_sec >= 60 else 0
@@ -827,6 +827,8 @@ def render_hypridle_config(
         ('sleep', f'{script_prefix}sleep_laptop.sh suspend-then-hibernate', ''),
         ('hibernate', f'{script_prefix}power_transition.sh hibernate', ''),
     ):
+        if key == 'lock' and not allow_lock:
+            continue
         # An ambient scene that starts at/after screen-off would only run hidden
         # behind a dark panel (and race the lock), wasting GPU/CPU for nothing.
         screensaver_hidden = (
