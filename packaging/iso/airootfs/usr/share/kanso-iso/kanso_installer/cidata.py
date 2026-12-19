@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 from typing import Any
 
-from .state import InstallConfig
+from .state import KEYBOARD_BY_CODE, KEYBOARD_LAYOUTS, InstallConfig, KeyboardLayout
 
 CIDATA_FILENAMES: tuple[str, ...] = (
     "kanso-install.json",
@@ -14,6 +14,8 @@ CIDATA_FILENAMES: tuple[str, ...] = (
     "kanso-install.yml",
     "user-data",
 )
+TRY_LIVE_MARKERS: tuple[str, ...] = ("kanso-try-live",)
+TRY_LIVE_MODES: frozenset[str] = frozenset({"try_live", "try-live"})
 
 
 def _parse_yaml_scalar(raw: str) -> Any:
@@ -190,17 +192,74 @@ def load_cidata_file(path: Path) -> InstallConfig:
     return config_from_cidata_dict(parse_cidata_text(path.read_text(encoding="utf-8")))
 
 
-def discover_cidata_source(
+def resolve_cidata_keyboard(raw: Any) -> KeyboardLayout | None:
+    """Resolve an optional cidata keyboard value against known safe installer layouts."""
+    if not isinstance(raw, str):
+        return None
+    code = raw.strip().lower()
+    if not code:
+        return None
+    if code in KEYBOARD_BY_CODE:
+        return KEYBOARD_BY_CODE[code]
+    for layout in KEYBOARD_LAYOUTS:
+        if layout.xkb_layout == code and not layout.xkb_variant:
+            return layout
+    return None
+
+
+def _extract_try_live_keyboard(data: dict[str, Any]) -> str | None:
+    raw = data.get("keyboard", data.get("keyboard_code", data.get("xkb_layout")))
+    layout = resolve_cidata_keyboard(raw)
+    return layout.code if layout is not None else None
+
+
+def _parse_try_live_marker(path: Path) -> tuple[str, Path, str | None]:
+    text = ""
+    try:
+        text = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ("try_live", path, None)
+    if not text:
+        return ("try_live", path, None)
+    try:
+        payload = parse_cidata_text(text)
+    except (ValueError, json.JSONDecodeError):
+        return ("try_live", path, None)
+    data = payload.get("kanso", payload) if isinstance(payload.get("kanso"), dict) else payload
+    return ("try_live", path, _extract_try_live_keyboard(data))
+
+
+def _find_cidata_entry_in_dir(directory: Path) -> tuple[str, Path, str | None] | None:
+    if not directory.is_dir():
+        return None
+    for marker in TRY_LIVE_MARKERS:
+        candidate = directory / marker
+        if candidate.is_file():
+            return _parse_try_live_marker(candidate)
+    for name in CIDATA_FILENAMES:
+        candidate = directory / name
+        if candidate.is_file():
+            try:
+                payload = parse_cidata_text(candidate.read_text(encoding="utf-8"))
+            except (OSError, ValueError, json.JSONDecodeError):
+                return ("install", candidate, None)
+            data = payload.get("kanso", payload) if isinstance(payload.get("kanso"), dict) else payload
+            mode = str(data.get("mode", "")).strip().lower()
+            if mode in TRY_LIVE_MODES:
+                return ("try_live", candidate, _extract_try_live_keyboard(data))
+            return ("install", candidate, None)
+    return None
+
+
+def discover_cidata_entry(
     *,
     search_dirs: tuple[Path, ...] = (Path("/run/kanso-cidata"), Path("/mnt/cidata")),
-) -> Path | None:
-    """Locate an unattended cidata config in mounted directories or a CIDATA labeled block volume."""
+) -> tuple[str, Path, str | None] | None:
+    """Locate a cidata directive (`try_live` or `install`) in mounted dirs or a CIDATA volume."""
     for directory in search_dirs:
-        if directory.is_dir():
-            for name in CIDATA_FILENAMES:
-                candidate = directory / name
-                if candidate.is_file():
-                    return candidate
+        found = _find_cidata_entry_in_dir(directory)
+        if found is not None:
+            return found
 
     for label in ("cidata", "CIDATA"):
         dev = Path(f"/dev/disk/by-label/{label}")
@@ -214,8 +273,18 @@ def discover_cidata_source(
                 check=False,
             )
             if proc.returncode == 0:
-                for name in CIDATA_FILENAMES:
-                    candidate = mount_dir / name
-                    if candidate.is_file():
-                        return candidate
+                found = _find_cidata_entry_in_dir(mount_dir)
+                if found is not None:
+                    return found
+    return None
+
+
+def discover_cidata_source(
+    *,
+    search_dirs: tuple[Path, ...] = (Path("/run/kanso-cidata"), Path("/mnt/cidata")),
+) -> Path | None:
+    """Locate an unattended cidata autoinstall config in mounted directories or a CIDATA volume."""
+    entry = discover_cidata_entry(search_dirs=search_dirs)
+    if entry is not None and entry[0] == "install":
+        return entry[1]
     return None

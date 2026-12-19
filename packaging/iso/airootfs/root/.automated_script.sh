@@ -14,11 +14,11 @@ if [[ "${KANSO_FORCE_LAUNCH:-0}" != "1" ]]; then
   fi
 fi
 
-STATE_DIR="/run/kanso-installer"
+STATE_DIR="${KANSO_STATE_DIR:-/run/kanso-installer}"
 STATE_FILE="${STATE_DIR}/state.json"
 XKB_OVERRIDE_FILE="/etc/kmscon/xkb-override.conf"
-INSTALLER_BIN="/usr/local/bin/kanso-installer"
-TRY_LIVE_BIN="/usr/local/bin/kanso-try-live"
+INSTALLER_BIN="${KANSO_INSTALLER_BIN:-/usr/local/bin/kanso-installer}"
+TRY_LIVE_BIN="${KANSO_TRY_LIVE_BIN:-/usr/local/bin/kanso-try-live}"
 EXIT_RELOAD_KEYMAP=75
 EXIT_TRY_LIVE=76
 EXIT_POWEROFF=77
@@ -53,8 +53,14 @@ apply_saved_keymap() {
   fi
 }
 
-# 1. Check for unattended cidata autoinstall (KVM / cloud-init NoCloud volume).
-if "${INSTALLER_BIN}" --discover-cidata >/dev/null 2>&1; then
+# 1. Check for unattended cidata directive (Try Live marker or autoinstall config).
+cidata_mode="$("${INSTALLER_BIN}" --discover-cidata-mode --state-file "${STATE_FILE}" 2>/dev/null || true)"
+if [[ "${cidata_mode}" == "try_live" ]]; then
+  if [[ -f "${STATE_DIR}/keymap.env" ]]; then
+    apply_saved_keymap
+  fi
+  exec "${TRY_LIVE_BIN}"
+elif [[ "${cidata_mode}" == "install" ]]; then
   set +e
   "${INSTALLER_BIN}" --autoinstall-discovered
   rc=$?
