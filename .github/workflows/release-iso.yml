@@ -248,6 +248,54 @@ jobs:
               )
           PY
 
+      - name: Dispatch ISO release event to kanso-website
+        if: ${{ env.IS_RELEASE == 'true' }}
+        env:
+          KANSO_WEBSITE_DISPATCH_TOKEN: ${{ secrets.KANSO_WEBSITE_DISPATCH_TOKEN }}
+          VER: ${{ steps.meta.outputs.version }}
+          ISO_PATH: dist/iso/kanso-os-${{ steps.meta.outputs.version }}-x86_64.iso
+        run: |
+          if [[ -z "${KANSO_WEBSITE_DISPATCH_TOKEN}" ]]; then
+            echo "::warning::KANSO_WEBSITE_DISPATCH_TOKEN is not set; skipping repository_dispatch kanso-os-iso-released to zennbuilds/kanso-website."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.request
+          from pathlib import Path
+
+          ver = os.environ["VER"]
+          iso = Path(os.environ["ISO_PATH"])
+          sha = Path(f"{iso}.sha256").read_text(encoding="utf-8").strip().split()[0]
+          size_gb = iso.stat().st_size / 1e9
+          token = os.environ["KANSO_WEBSITE_DISPATCH_TOKEN"]
+
+          payload = {
+              "event_type": "kanso-os-iso-released",
+              "client_payload": {
+                  "version": ver,
+                  "filename": f"kanso-os-{ver}-x86_64.iso",
+                  "sha256": sha,
+                  "size": f"{size_gb:.2f} GB",
+              },
+          }
+          req = urllib.request.Request(
+              "https://api.github.com/repos/zennbuilds/kanso-website/dispatches",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {token}",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "Content-Type": "application/json",
+                  "User-Agent": "kanso-os-release-iso",
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              print(f"Dispatched kanso-os-iso-released to zennbuilds/kanso-website (HTTP {resp.status}).")
+          PY
+
       - name: Publish signed packages to GitHub Release
         if: ${{ env.IS_RELEASE == 'true' }}
         env:
@@ -290,7 +338,7 @@ jobs:
               "  </tr>",
               "  <tr>",
               "    <td><b>Try in a VM (no USB needed)</b></td>",
-              '    <td><a href="https://github.com/zennbuilds/kanso-lab#try-kanso-os-in-a-vm">kanso-try</a> (Linux, Windows, Intel macOS)</td>',
+              '    <td><a href="https://github.com/zennbuilds/kanso-lab#try-kanso-os-kanso-try">kanso-try</a> (Linux, Windows, Intel macOS)</td>',
               "  </tr>",
               "  <tr>",
               "    <td><b>Upgrade existing installs</b></td>",
