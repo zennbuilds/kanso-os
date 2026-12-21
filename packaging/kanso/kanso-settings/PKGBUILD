@@ -2,7 +2,7 @@
 # Kanso OS Settings app, desktop backend, root helpers, and org.kanso_os.* Polkit policy.
 
 pkgname=kanso-settings
-pkgver=0.1.1
+pkgver=0.1.2
 pkgrel=1
 pkgdesc='Kanso OS Settings application, desktop backend, system helpers, and Polkit rules'
 arch=('any')

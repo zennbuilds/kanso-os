@@ -2,7 +2,7 @@
 # Kanso OS GTK4 greetd login greeter (org.kanso_os.Login) and session launcher assets.
 
 pkgname=kanso-greeter
-pkgver=0.1.1
+pkgver=0.1.2
 pkgrel=1
 pkgdesc='GTK4 greetd login greeter and Wayland session launcher for Kanso OS'
 arch=('any')
