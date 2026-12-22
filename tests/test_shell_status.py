@@ -32,6 +32,11 @@ class DesktopSessionTests(unittest.TestCase):
 
 
 class NightLightTests(unittest.TestCase):
+    def setUp(self):
+        vm_patch = patch.object(night_light, 'is_vm', return_value=False)
+        vm_patch.start()
+        self.addCleanup(vm_patch.stop)
+
     def toggle(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {'XDG_RUNTIME_DIR': directory}):
             night_light.toggle()
@@ -105,7 +110,49 @@ class NightLightTests(unittest.TestCase):
             self.assertIsNone(night_light.ipc('temperature'))
             run.assert_not_called()
 
+
+class NightLightVmTests(unittest.TestCase):
+    def test_vm_environment_disables_night_light_and_unit_skips_vm(self):
+        from pathlib import Path
+        import subprocess
+
+        night_light.is_vm.cache_clear()
+        self.addCleanup(night_light.is_vm.cache_clear)
+        with patch.object(night_light.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as run:
+            self.assertTrue(night_light.is_vm())
+            self.assertFalse(night_light.is_supported())
+            run.assert_called_once_with(
+                ['systemd-detect-virt', '--vm', '--quiet'],
+                capture_output=True,
+                timeout=1,
+                check=False,
+            )
+        night_light.is_vm.cache_clear()
+        with patch.object(night_light.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1)):
+            self.assertFalse(night_light.is_vm())
+            self.assertTrue(night_light.is_supported())
+        night_light.is_vm.cache_clear()
+
+        with patch.object(night_light, 'is_vm', return_value=True), \
+                patch.object(night_light, 'ipc') as ipc, \
+                patch.object(night_light.subprocess, 'run') as run:
+            self.assertEqual(night_light.status(), {'available': False, 'enabled': False})
+            with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {'XDG_RUNTIME_DIR': directory}):
+                with self.assertRaisesRegex(RuntimeError, 'virtual machines'):
+                    night_light.toggle()
+                night_light.apply_strength()
+            ipc.assert_not_called()
+            run.assert_not_called()
+
+        unit = (Path(__file__).resolve().parents[1] / 'configs/kanso/.config/systemd/user/kanso-night-light.service').read_text(encoding='utf-8')
+        self.assertIn('ConditionVirtualization=!vm', unit)
+
 class NightStrengthTests(unittest.TestCase):
+    def setUp(self):
+        vm_patch = patch.object(night_light, 'is_vm', return_value=False)
+        vm_patch.start()
+        self.addCleanup(vm_patch.stop)
+
     def test_temperature_mapping_and_saved_strength(self):
         for strength, kelvin in [(0, '6500'), (60, '3500'), (100, '1500')]:
             with patch('shell_preferences.read', return_value={'night_strength': strength}):

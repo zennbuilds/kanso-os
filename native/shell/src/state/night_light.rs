@@ -23,6 +23,29 @@ const STARTUP_WAIT: Duration = Duration::from_millis(3500);
 const POLL_STEP: Duration = Duration::from_millis(25);
 
 static TOGGLE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+static IS_VM: OnceLock<bool> = OnceLock::new();
+
+/// Interprets `systemd-detect-virt --vm --quiet` exit status (`0` indicates a VM).
+pub fn is_vm_from_exit_status(code: Option<i32>) -> bool {
+    code == Some(0)
+}
+
+/// Returns `true` when running inside a virtual machine where `hyprsunset` lacks hardware gamma LUT support.
+pub fn is_vm() -> bool {
+    *IS_VM.get_or_init(|| {
+        let code = std::process::Command::new("systemd-detect-virt")
+            .args(["--vm", "--quiet"])
+            .status()
+            .ok()
+            .and_then(|s| s.code());
+        is_vm_from_exit_status(code)
+    })
+}
+
+/// Returns `true` when Night Light (`hyprsunset`) is supported on this host.
+pub fn is_supported() -> bool {
+    !is_vm()
+}
 
 /// Current night-light state queried from `hyprsunset`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +123,9 @@ pub fn status_from_ipc(temp_reply: Option<&str>, identity_reply: Option<&str>) -
 
 /// Queries `hyprsunset` directly via Unix socket without spawning any subprocesses.
 pub fn status() -> NightLightStatus {
+    if is_vm() {
+        return NightLightStatus::default();
+    }
     let Some(path) = socket_path() else {
         return NightLightStatus::default();
     };
@@ -147,6 +173,9 @@ fn configured_kelvin() -> u32 {
 }
 
 fn toggle_sync() -> NightLightStatus {
+    if is_vm() {
+        return NightLightStatus::default();
+    }
     let _guard = TOGGLE_LOCK.get_or_init(|| Mutex::new(())).lock();
     let mut current = status();
     if !current.available {
@@ -187,6 +216,9 @@ fn toggle_sync() -> NightLightStatus {
 }
 
 fn apply_strength_sync() -> NightLightStatus {
+    if is_vm() {
+        return NightLightStatus::default();
+    }
     let _guard = TOGGLE_LOCK.get_or_init(|| Mutex::new(())).lock();
     let current = status();
     if current.available && current.enabled {
@@ -315,5 +347,12 @@ mod tests {
             "ipc_on blocked waiting for EOF: {elapsed:?}"
         );
         let _ = server.join();
+    }
+
+    #[test]
+    fn interprets_systemd_detect_virt_exit_status() {
+        assert!(is_vm_from_exit_status(Some(0)));
+        assert!(!is_vm_from_exit_status(Some(1)));
+        assert!(!is_vm_from_exit_status(None));
     }
 }
