@@ -13,19 +13,44 @@ LOWER_TRY="/run/kanso-live/lower-try"
 RW_TMPFS="/run/kanso-live/rw"
 DRY_RUN=0
 VERIFY=0
+EPHEMERAL=0
 PROC_CMDLINE="${KANSO_PROC_CMDLINE:-/proc/cmdline}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --dry-run) DRY_RUN=1; shift ;;
-    --verify)  VERIFY=1; shift ;;
+    --dry-run)   DRY_RUN=1; shift ;;
+    --verify)    VERIFY=1; shift ;;
+    --ephemeral) EPHEMERAL=1; shift ;;
     *)
       echo "ERROR: Unknown option: $1" >&2
-      echo "Usage: kanso-try-live [--dry-run] [--verify]" >&2
+      echo "Usage: kanso-try-live [--dry-run] [--verify] [--ephemeral]" >&2
       exit 2
       ;;
   esac
 done
+
+detect_ephemeral_mode() {
+  if [[ "${EPHEMERAL}" -eq 1 || "${KANSO_TRY_LIVE_EPHEMERAL:-0}" == "1" ]]; then
+    return 0
+  fi
+  local dir
+  local -a cidata_dirs=()
+  if [[ -n "${KANSO_CIDATA_DIR:-}" ]]; then
+    cidata_dirs=("${KANSO_CIDATA_DIR}")
+  else
+    cidata_dirs=("/run/kanso-cidata" "/mnt/cidata")
+  fi
+  for dir in "${cidata_dirs[@]}"; do
+    if [[ -f "${dir}/kanso-try-live" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+if detect_ephemeral_mode; then
+  EPHEMERAL=1
+fi
 
 if [[ "${VERIFY}" -eq 0 && -r "${PROC_CMDLINE}" ]] && grep -Eq '(^|[[:space:]])kanso\.verify_live=1([[:space:]]|$)' "${PROC_CMDLINE}" 2>/dev/null; then
   VERIFY=1
@@ -45,6 +70,8 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
   echo "  try_sfs: ${TRY_SFS}"
   echo "  overlay_target: ${NEXTROOT}"
   echo "  verify_media: $([[ "${VERIFY}" -eq 1 ]] && echo true || echo false)"
+  echo "  ephemeral: $([[ "${EPHEMERAL}" -eq 1 ]] && echo true || echo false)"
+  echo "  hide_live_install: $([[ "${EPHEMERAL}" -eq 1 ]] && echo true || echo false)"
   echo "  transition: systemctl soft-reboot"
   exit 0
 fi
@@ -128,6 +155,14 @@ chmod 0644 \
 
 # Ensure systemd-sysusers creates `greeter` if not yet materialized in /etc/passwd.
 chroot "${NEXTROOT}" systemd-sysusers >/dev/null 2>&1 || true
+
+# In kanso-try ephemeral VM mode (CIDATA try_live), mark the RAM overlay and remove
+# the "Install Kanso OS" desktop entry while keeping it intact for normal USB live boots.
+if [[ "${EPHEMERAL}" -eq 1 ]]; then
+  mkdir -p "${NEXTROOT}/etc/kanso"
+  printf 'KANSO_TRY_LIVE_EPHEMERAL=1\n' > "${NEXTROOT}/etc/kanso/try-live-ephemeral"
+  rm -f "${NEXTROOT}/usr/local/share/applications/org.kanso_os.LiveInstall.desktop"
+fi
 
 # Create ephemeral kanso-live user inside the RAM overlay (no disk writes).
 LIVE_USER="kanso-live"

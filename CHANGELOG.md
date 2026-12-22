@@ -4,6 +4,8 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+- Hide the `Install Kanso OS` desktop entry and record `/etc/kanso/try-live-ephemeral` when booted into `kanso-try` ephemeral VM mode (`CIDATA` `kanso-try-live` marker / `--ephemeral`), while keeping it visible on normal USB live boots.
+
 ## [0.1.2] - 2026-12-21
 
 - Skip full SHA-256 media verification by default on Try Kanso Live boots (`kanso-try-live`), while keeping installer verification enabled and adding an opt-in `--verify` flag / `Verify media & Try Live` boot entry (`kanso.verify_live=1`).
