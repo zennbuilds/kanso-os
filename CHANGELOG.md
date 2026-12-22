@@ -4,6 +4,7 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+- Change the default theme for Try Kanso Live boots, fresh installs, `/etc/skel`, and the login greeter from Sea Glass (`sea_glass`) to Y2K Air (`y2k_air`, dark mode) while preserving existing user `preferences.json` choices.
 - Hide and gracefully disable Night Light (`hyprsunset`) inside virtual machines via `ConditionVirtualization=!vm` on `kanso-night-light.service` and `systemd-detect-virt --vm --quiet` guards in `scripts/night_light.py`, `scripts/settings_shell.py`, and `kanso-shell`, leaving bare-metal behavior unchanged.
 - Hide the `Install Kanso OS` desktop entry and record `/etc/kanso/try-live-ephemeral` when booted into `kanso-try` ephemeral VM mode (`CIDATA` `kanso-try-live` marker / `--ephemeral`), while keeping it visible on normal USB live boots.
 

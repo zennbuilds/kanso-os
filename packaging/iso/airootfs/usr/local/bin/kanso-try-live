@@ -179,24 +179,24 @@ if [[ -f /run/kanso-installer/keymap.env ]]; then
   LIVE_XKB_LAYOUT="${KANSO_XKB_LAYOUT:-us}"
 fi
 
-# Seed / validate complete Sea Glass dark theme state, wallpaper, GTK palette, and user preferences.
+# Seed / validate complete Y2K Air dark theme state, wallpaper, GTK palette, and user preferences.
 LIVE_HOME="${NEXTROOT}/home/${LIVE_USER}"
 LIVE_STATE="${LIVE_HOME}/.local/state/kanso"
-THEME_SRC="${NEXTROOT}/usr/share/kanso/themes/sea_glass"
+THEME_SRC="${NEXTROOT}/usr/share/kanso/themes/y2k_air"
 mkdir -p "${LIVE_STATE}" "${LIVE_HOME}/.config/kanso" "${LIVE_HOME}/.config/hypr"
 printf 'This directory is managed by kanso.\n' > "${LIVE_STATE}/.managed-by-kanso"
-printf 'sea_glass\n' > "${LIVE_STATE}/active-theme"
+printf 'y2k_air\n' > "${LIVE_STATE}/active-theme"
 printf 'dark\n' > "${LIVE_STATE}/appearance-mode"
-printf '/usr/share/kanso/themes/sea_glass/wp-dark.png\n' > "${LIVE_STATE}/wallpaper-source"
+printf '/usr/share/kanso/themes/y2k_air/wp.png\n' > "${LIVE_STATE}/wallpaper-source"
 if [[ -f "${THEME_SRC}/hyprland.lua" ]]; then
   cp -f "${THEME_SRC}/hyprland.lua" "${LIVE_STATE}/hyprland-theme.lua"
 fi
 if [[ -f "${THEME_SRC}/wp-dark.png" ]]; then
   cp -fL "${THEME_SRC}/wp-dark.png" "${LIVE_STATE}/current-wallpaper"
-elif [[ -f "${NEXTROOT}/usr/share/kanso/wallpapers/sea-glass-platform-dark.png" ]]; then
-  cp -f "${NEXTROOT}/usr/share/kanso/wallpapers/sea-glass-platform-dark.png" "${LIVE_STATE}/current-wallpaper"
 elif [[ -f "${THEME_SRC}/wp.png" ]]; then
   cp -fL "${THEME_SRC}/wp.png" "${LIVE_STATE}/current-wallpaper"
+elif [[ -f "${NEXTROOT}/usr/share/kanso/wallpapers/y2k-orbital-dark.png" ]]; then
+  cp -f "${NEXTROOT}/usr/share/kanso/wallpapers/y2k-orbital-dark.png" "${LIVE_STATE}/current-wallpaper"
 fi
 if [[ -f "${THEME_SRC}/kittycolors.conf" ]]; then
   cp -f "${THEME_SRC}/kittycolors.conf" "${LIVE_STATE}/kitty-theme.conf"
@@ -215,13 +215,13 @@ home = Path(sys.argv[2])
 xkb_layout = sys.argv[3] or "us"
 
 state = home / ".local" / "state" / "kanso"
-theme_dir = nextroot / "usr" / "share" / "kanso" / "themes" / "sea_glass"
+theme_dir = nextroot / "usr" / "share" / "kanso" / "themes" / "y2k_air"
 gtk_json = state / "gtk-apps-theme.json"
 if not gtk_json.is_file() and (theme_dir / "palette.toml").is_file():
     palette = dict(tomllib.loads((theme_dir / "palette.toml").read_text(encoding="utf-8"))["styling"]["palette"])
     palette["surface_opacity"] = 0.7
-    palette["theme"] = "sea_glass"
-    palette["material"] = "sea_glass"
+    palette["theme"] = "y2k_air"
+    palette["material"] = "y2k_air"
     gtk_json.write_text(json.dumps(palette) + "\n", encoding="utf-8")
 
 prefs_path = home / ".config" / "kanso" / "preferences.json"
@@ -233,7 +233,7 @@ elif defaults_path.is_file():
 else:
     data = {"hyprland": {}, "appearance": {}, "shell": {}}
 data.setdefault("hyprland", {})["input:kb_layout"] = xkb_layout
-data.setdefault("appearance", {}).update(theme="sea_glass", mode="dark")
+data.setdefault("appearance", {}).update(theme="y2k_air", mode="dark")
 data.setdefault("shell", {})["style"] = "sea_glass"
 # Disable idle screen locking in the passwordless ephemeral live session.
 idle_cfg = dict(data.get("idle") or {})

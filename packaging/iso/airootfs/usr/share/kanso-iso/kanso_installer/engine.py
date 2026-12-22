@@ -686,17 +686,17 @@ class InstallEngine:
             ["arch-chroot", str(self.target_root), "chpasswd"],
             input_text=f"{self.config.username}:{self.config.password}\n",
         )
-        # Pre-seed default Sea Glass dark theme state, wallpaper, GTK palette, and user preferences.
+        # Pre-seed default Y2K Air dark theme state, wallpaper, GTK palette, and user preferences.
         if not self.dry_run:
             user_home = self.target_root / "home" / self.config.username
             user_state = user_home / ".local" / "state" / "kanso"
-            theme_src = self.target_root / "usr" / "share" / "kanso" / "themes" / "sea_glass"
+            theme_src = self.target_root / "usr" / "share" / "kanso" / "themes" / "y2k_air"
             user_state.mkdir(parents=True, exist_ok=True)
             (user_state / ".managed-by-kanso").write_text("This directory is managed by kanso.\n", encoding="utf-8")
-            (user_state / "active-theme").write_text("sea_glass\n", encoding="utf-8")
+            (user_state / "active-theme").write_text("y2k_air\n", encoding="utf-8")
             (user_state / "appearance-mode").write_text("dark\n", encoding="utf-8")
             (user_state / "wallpaper-source").write_text(
-                "/usr/share/kanso/themes/sea_glass/wp-dark.png\n", encoding="utf-8"
+                "/usr/share/kanso/themes/y2k_air/wp.png\n", encoding="utf-8"
             )
             # First login greets the new user with kanso-welcome (see kanso-welcome.service).
             (user_state / "onboarding-pending").write_text("pending\n", encoding="utf-8")
@@ -709,8 +709,8 @@ class InstallEngine:
                     (user_state / dst_name).write_bytes(src_file.read_bytes())
             wp_candidates = (
                 theme_src / "wp-dark.png",
-                self.target_root / "usr" / "share" / "kanso" / "wallpapers" / "sea-glass-platform-dark.png",
                 theme_src / "wp.png",
+                self.target_root / "usr" / "share" / "kanso" / "wallpapers" / "y2k-orbital-dark.png",
             )
             for wp_src in wp_candidates:
                 if wp_src.is_file():
@@ -722,8 +722,8 @@ class InstallEngine:
                     tomllib.loads((theme_src / "palette.toml").read_text(encoding="utf-8"))["styling"]["palette"]
                 )
                 palette["surface_opacity"] = 0.7
-                palette["theme"] = "sea_glass"
-                palette["material"] = "sea_glass"
+                palette["theme"] = "y2k_air"
+                palette["material"] = "y2k_air"
                 gtk_json.write_text(json.dumps(palette) + "\n", encoding="utf-8")
             for empty_lua in ("hyprland-settings.lua", "hyprland-motion.lua"):
                 (user_state / empty_lua).touch()
@@ -738,7 +738,7 @@ class InstallEngine:
             else:
                 prefs_data = {"hyprland": {}, "appearance": {}, "shell": {}}
             prefs_data.setdefault("hyprland", {})["input:kb_layout"] = kb.xkb_layout
-            prefs_data.setdefault("appearance", {}).update(theme="sea_glass", mode="dark")
+            prefs_data.setdefault("appearance", {}).update(theme="y2k_air", mode="dark")
             prefs_data.setdefault("shell", {})["style"] = "sea_glass"
             user_prefs.write_text(json.dumps(prefs_data, indent=2) + "\n", encoding="utf-8")
             user_prefs.chmod(0o644)
