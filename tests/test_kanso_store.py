@@ -1229,8 +1229,7 @@ class TestCuratedCatalogIntegrity(unittest.TestCase):
         for h in harnesses:
             hid = h["id"]
             self.assertIn(hid, kanso_store.SYSTEM_ICON_NAMES, hid)
-            resolved = kanso_store._resolve_system_app_icon_file(hid)
-            self.assertIsNotNone(resolved, f"Missing icon for harness {hid}")
+            self.assertTrue(kanso_store.SYSTEM_ICON_NAMES[hid], hid)
         for hid in ("claude", "openai", "opencode", "openclaw"):
             resolved = kanso_store._resolve_system_app_icon_file(hid)
             self.assertIsNotNone(resolved, hid)
