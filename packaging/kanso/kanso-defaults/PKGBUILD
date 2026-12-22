@@ -18,6 +18,10 @@ depends=(
   'python'
   'zsh'
 )
+# Stock LazyVim starter, pinned to an exact commit (bump deliberately).
+_lazyvim_starter_rev=803bc181d7c0d6d5eeba9274d9be49b287294d99
+source=("lazyvim-starter-${_lazyvim_starter_rev}.tar.gz::https://github.com/LazyVim/starter/archive/${_lazyvim_starter_rev}.tar.gz")
+sha256sums=('b580d0bdb1654342dcf9f24fa1d4584bb91046a06dc1b6c866cbd06719b9dc7a')
 
 _kanso_src() {
   if [[ -n "${KANSO_SRC_ROOT:-}" && -d "${KANSO_SRC_ROOT}" ]]; then
@@ -71,10 +75,11 @@ package() {
     cp -a "${src}/configs/zsh/.config/." "${skel}/.config/"
   fi
 
-  # 5. Neovim defaults (strip editor gitignore/README metadata not needed in /etc/skel).
+  # 5. Neovim: unmodified pinned LazyVim starter, then the Kanso colorscheme/treesitter overlay.
   install -dm755 "${skel}/.config/nvim"
+  cp -a "${srcdir}/starter-${_lazyvim_starter_rev}/." "${skel}/.config/nvim/"
+  rm -rf "${skel}/.config/nvim/.git" "${skel}/.config/nvim/.gitignore" "${skel}/.config/nvim/README.md"
   cp -a "${src}/configs/nvim/.config/nvim/." "${skel}/.config/nvim/"
-  rm -f "${skel}/.config/nvim/.gitignore" "${skel}/.config/nvim/README.md"
 
   # 7. Default MIME associations (browser/PDFs, files, images, video/audio, archives, text).
   install -Dm644 "${src}/settings/mimeapps-defaults.list" "${skel}/.config/mimeapps.list"
