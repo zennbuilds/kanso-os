@@ -340,6 +340,55 @@ pub fn orb_ink_and_is_air(palette: &Palette) -> (bool, (f64, f64, f64)) {
     (false, ink)
 }
 
+/// Body fill style for companion avatars (`mochi` uses monochrome `White`/`Black` in cloud themes).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CompanionBodyStyle {
+    Accent,
+    White,
+    Black,
+}
+
+/// Returns `true` for the Cloud theme family (`cloud`, `cloud_ink`).
+pub fn is_cloud_theme(palette: &Palette) -> bool {
+    palette.is_cloud()
+        || palette.theme == "cloud_ink"
+        || palette.material.as_deref() == Some("cloud_ink")
+}
+
+/// Resolves body fill style and facial ink color for the Mochi avatar.
+/// Cloud themes render monochrome Mochi: white with black face in light mode,
+/// black with white face in dark mode.
+pub fn mochi_body_and_ink(palette: &Palette) -> (CompanionBodyStyle, (f64, f64, f64)) {
+    if is_cloud_theme(palette) {
+        if luminance(&palette.bg) > 0.45 {
+            return (CompanionBodyStyle::White, (0.0, 0.0, 0.0));
+        }
+        return (CompanionBodyStyle::Black, (1.0, 1.0, 1.0));
+    }
+    let (is_air, ink) = orb_ink_and_is_air(palette);
+    if is_air {
+        (CompanionBodyStyle::White, (0.0, 0.0, 0.0))
+    } else {
+        (CompanionBodyStyle::Accent, ink)
+    }
+}
+
+/// Resolves RGBA for the eye catchlight dot so light eyes get a clean solid black sparkle.
+pub fn eye_catchlight_rgba(
+    ink_is_light: bool,
+    is_bot: bool,
+    is_light: bool,
+    dot_alpha: f64,
+) -> (f64, f64, f64, f64) {
+    if is_bot && !is_light {
+        (1.0, 1.0, 1.0, 0.88 * dot_alpha)
+    } else if ink_is_light {
+        (0.0, 0.0, 0.0, dot_alpha)
+    } else {
+        (1.0, 1.0, 1.0, 0.94 * dot_alpha)
+    }
+}
+
 /// Appends a transcript entry while bounding `conversation` to `MAX_CONVERSATION_ITEMS`.
 pub fn append_conversation(conv: &mut Vec<TranscriptItem>, item: TranscriptItem) {
     conv.push(item);
@@ -380,30 +429,58 @@ fn rounded_rect_path(cr: &cairo::Context, x: f64, y: f64, w: f64, h: f64, r: f64
     cr.close_path();
 }
 
-fn fill_companion_body(cr: &cairo::Context, is_air: bool, palette: &Palette) {
-    if is_air {
-        cr.set_source_rgba(1.0, 1.0, 1.0, 1.0);
-        let _ = cr.fill_preserve();
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.22);
-        cr.set_line_width(1.0);
-        let _ = cr.stroke();
-    } else {
-        let gradient = cairo::LinearGradient::new(-12.0, -14.0, 15.0, 16.0);
-        let (ar, ag, ab) = parse_hex_rgb_f64(&palette.primary).unwrap_or((0.79, 0.65, 0.97));
-        gradient.add_color_stop_rgba(
-            0.0,
-            (ar + 0.20).min(1.0),
-            (ag + 0.20).min(1.0),
-            (ab + 0.20).min(1.0),
-            0.98,
-        );
-        gradient.add_color_stop_rgba(1.0, ar, ag, ab, 0.87);
-        let _ = cr.set_source(&gradient);
-        let _ = cr.fill_preserve();
-        cr.set_source_rgba(1.0, 1.0, 1.0, 0.38);
-        cr.set_line_width(1.0);
-        let _ = cr.stroke();
+fn fill_companion_body_style(
+    cr: &cairo::Context,
+    style: CompanionBodyStyle,
+    is_air: bool,
+    palette: &Palette,
+) {
+    match style {
+        CompanionBodyStyle::White => {
+            cr.set_source_rgba(1.0, 1.0, 1.0, 1.0);
+            let _ = cr.fill_preserve();
+            if is_air {
+                cr.set_source_rgba(1.0, 1.0, 1.0, 0.22);
+            } else {
+                cr.set_source_rgba(0.15, 0.22, 0.32, 0.14);
+            }
+            cr.set_line_width(1.0);
+            let _ = cr.stroke();
+        }
+        CompanionBodyStyle::Black => {
+            cr.set_source_rgba(0.0, 0.0, 0.0, 1.0);
+            let _ = cr.fill_preserve();
+            cr.set_source_rgba(1.0, 1.0, 1.0, 0.22);
+            cr.set_line_width(1.0);
+            let _ = cr.stroke();
+        }
+        CompanionBodyStyle::Accent => {
+            let gradient = cairo::LinearGradient::new(-12.0, -14.0, 15.0, 16.0);
+            let (ar, ag, ab) = parse_hex_rgb_f64(&palette.primary).unwrap_or((0.79, 0.65, 0.97));
+            gradient.add_color_stop_rgba(
+                0.0,
+                (ar + 0.20).min(1.0),
+                (ag + 0.20).min(1.0),
+                (ab + 0.20).min(1.0),
+                0.98,
+            );
+            gradient.add_color_stop_rgba(1.0, ar, ag, ab, 0.87);
+            let _ = cr.set_source(&gradient);
+            let _ = cr.fill_preserve();
+            cr.set_source_rgba(1.0, 1.0, 1.0, 0.38);
+            cr.set_line_width(1.0);
+            let _ = cr.stroke();
+        }
     }
+}
+
+fn fill_companion_body(cr: &cairo::Context, is_air: bool, palette: &Palette) {
+    let style = if is_air {
+        CompanionBodyStyle::White
+    } else {
+        CompanionBodyStyle::Accent
+    };
+    fill_companion_body_style(cr, style, is_air, palette);
 }
 
 /// Shared Cairo renderer for all 3 cute inanimate companion avatars (`mochi`, `mug`, `bot`)
@@ -566,16 +643,22 @@ fn draw_character(
         let _ = cr.fill();
     } else {
         // Classic Mochi soft organic cloud-orb
+        let (mochi_body, mochi_ink) = mochi_body_and_ink(palette);
+        ir = mochi_ink.0;
+        ig = mochi_ink.1;
+        ib = mochi_ink.2;
         cr.move_to(-14.0, 4.0);
         cr.curve_to(-18.0, -7.0, -9.0, -15.0, 0.0, -14.0);
         cr.curve_to(12.0, -17.0, 19.0, -3.0, 14.0, 7.0);
         cr.curve_to(9.0, 16.0, 4.0, 10.0, 0.0, 12.0);
         cr.curve_to(-7.0, 16.0, -14.0, 12.0, -14.0, 4.0);
         cr.close_path();
-        fill_companion_body(cr, is_air, palette);
-        cr.set_source_rgba(1.0, 1.0, 1.0, if is_air { 0.38 } else { 0.32 });
-        cr.arc(-6.0, -8.0, 2.5, 0.0, TAU);
-        let _ = cr.fill();
+        fill_companion_body_style(cr, mochi_body, is_air, palette);
+        if mochi_body != CompanionBodyStyle::Black {
+            cr.set_source_rgba(1.0, 1.0, 1.0, if is_air { 0.38 } else { 0.32 });
+            cr.arc(-6.0, -8.0, 2.5, 0.0, TAU);
+            let _ = cr.fill();
+        }
     }
 
     // Eyes with expressive pupils/catchlights + smooth Dazzled, Thinking, and Pleased morphs!
@@ -663,42 +746,19 @@ fn draw_character(
                     let _ = cr.restore();
                 }
 
-                // Expressive catchlight / pupil so eyes feel lively and warm
+                // Expressive catchlight / sparkle so eyes feel lively and crisp
                 let px = (gx * 0.24).clamp(-0.55, 0.55);
                 let py = (gy * 0.24).clamp(-0.45, 0.45);
-                if is_bot && !is_light {
-                    // Dark-mode glowing LED visor eye: crisp bright specular highlight
-                    cr.set_source_rgba(1.0, 1.0, 1.0, 0.88 * dot_alpha);
-                    cr.arc(
-                        ex_pos - rx * 0.26 + px * 0.35,
-                        ey_pos - ry * 0.28 + py * 0.35,
-                        rx * 0.32,
-                        0.0,
-                        TAU,
-                    );
-                    let _ = cr.fill();
-                } else if ink_is_light {
-                    // Keep the eye a single friendly shape on dark bodies too.
-                    cr.set_source_rgba(0.08, 0.12, 0.20, 0.45 * dot_alpha);
-                    cr.arc(
-                        ex_pos - rx * 0.28 + px * 0.4,
-                        ey_pos - ry * 0.28 + py * 0.4,
-                        rx * 0.30,
-                        0.0,
-                        TAU,
-                    );
-                    let _ = cr.fill();
+                let (cr_c, cg_c, cb_c, ca_c) =
+                    eye_catchlight_rgba(ink_is_light, is_bot, is_light, dot_alpha);
+                cr.set_source_rgba(cr_c, cg_c, cb_c, ca_c);
+                let (ox, oy, rad) = if is_bot && !is_light {
+                    (ex_pos - rx * 0.26 + px * 0.35, ey_pos - ry * 0.28 + py * 0.35, rx * 0.32)
                 } else {
-                    cr.set_source_rgba(1.0, 1.0, 1.0, 0.94 * dot_alpha);
-                    cr.arc(
-                        ex_pos - rx * 0.28 + px * 0.4,
-                        ey_pos - ry * 0.28 + py * 0.4,
-                        rx * 0.30,
-                        0.0,
-                        TAU,
-                    );
-                    let _ = cr.fill();
-                }
+                    (ex_pos - rx * 0.28 + px * 0.4, ey_pos - ry * 0.28 + py * 0.4, rx * 0.30)
+                };
+                cr.arc(ox, oy, rad, 0.0, TAU);
+                let _ = cr.fill();
             }
         }
         if pb > 0.01 {
@@ -4854,6 +4914,41 @@ mod tests {
         };
         let (_, ink_d) = orb_ink_and_is_air(&dark);
         assert_eq!(ink_d, (1.0, 1.0, 1.0));
+    }
+
+    #[test]
+    fn mochi_cloud_themes_are_monochrome_and_eye_sparkle_is_clean_black() {
+        for theme in ["cloud", "cloud_ink"] {
+            let light = Palette {
+                theme: theme.to_owned(),
+                bg: "#f4f8ff".to_owned(),
+                primary: "#2252d6".to_owned(),
+                ..Default::default()
+            };
+            assert_eq!(
+                mochi_body_and_ink(&light),
+                (CompanionBodyStyle::White, (0.0, 0.0, 0.0))
+            );
+            let dark = Palette {
+                theme: theme.to_owned(),
+                bg: "#0b1224".to_owned(),
+                primary: "#7aa8ff".to_owned(),
+                ..Default::default()
+            };
+            assert_eq!(
+                mochi_body_and_ink(&dark),
+                (CompanionBodyStyle::Black, (1.0, 1.0, 1.0))
+            );
+        }
+
+        assert_eq!(
+            eye_catchlight_rgba(true, false, true, 1.0),
+            (0.0, 0.0, 0.0, 1.0)
+        );
+        assert_eq!(
+            eye_catchlight_rgba(false, false, true, 1.0),
+            (1.0, 1.0, 1.0, 0.94)
+        );
     }
 
     #[test]

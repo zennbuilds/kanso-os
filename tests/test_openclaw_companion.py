@@ -886,6 +886,19 @@ class VoiceConfigTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             companion.validate({'avatar': 'dragon'})
 
+        self.assertEqual(
+            companion_avatars.mochi_style((0.13, 0.32, 0.84), is_cloud=True, is_light=True),
+            ('white', (0.0, 0.0, 0.0)),
+        )
+        self.assertEqual(
+            companion_avatars.mochi_style((0.48, 0.66, 1.0), is_cloud=True, is_light=False),
+            ('black', (1.0, 1.0, 1.0)),
+        )
+        self.assertEqual(
+            companion_avatars.mochi_style((0.48, 0.66, 1.0), is_air=True),
+            ('white', (0.0, 0.0, 0.0)),
+        )
+
     def test_thinking_default_round_trip_and_validation(self):
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp) / 'state'

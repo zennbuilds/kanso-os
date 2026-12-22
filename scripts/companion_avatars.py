@@ -29,6 +29,21 @@ def _rounded_rect(ctx, x: float, y: float, w: float, h: float, r: float) -> None
     ctx.close_path()
 
 
+def mochi_style(
+    primary_rgb: tuple[float, float, float],
+    is_air: bool = False,
+    is_cloud: bool = False,
+    is_light: bool = False,
+) -> tuple[str, tuple[float, float, float]]:
+    """Return ('white' | 'black' | 'accent', ink_rgb) for Mochi across theme modes."""
+    if is_cloud:
+        return ('white', (0.0, 0.0, 0.0)) if is_light else ('black', (1.0, 1.0, 1.0))
+    if is_air:
+        return ('white', (0.0, 0.0, 0.0))
+    ink = (0.06, 0.09, 0.13) if _luminance(primary_rgb) > 0.42 else (1.0, 1.0, 1.0)
+    return ('accent', ink)
+
+
 def draw(
     ctx,
     width: float,
@@ -38,6 +53,7 @@ def draw(
     primary_rgb: tuple[float, float, float],
     is_air: bool = False,
     is_light: bool = False,
+    is_cloud: bool = False,
 ) -> None:
     """Draw an animated cute companion avatar centered inside a Cairo surface."""
     cx = width / 2.0
@@ -61,17 +77,25 @@ def draw(
     elif avatar == 'mug':
         _draw_mug(ctx, elapsed, gx, gy, blink, (ar, ag, ab), ink, is_air)
     else:
-        _draw_mochi(ctx, gx, gy, blink, (ar, ag, ab), ink, is_air)
+        body_style, mochi_ink = mochi_style((ar, ag, ab), is_air=is_air, is_cloud=is_cloud, is_light=is_light)
+        _draw_mochi(ctx, gx, gy, blink, (ar, ag, ab), mochi_ink, body_style)
 
     ctx.restore()
 
 
-def _fill_body(ctx, primary_rgb: tuple[float, float, float], is_air: bool) -> None:
+def _fill_body(ctx, primary_rgb: tuple[float, float, float], is_air: bool, body_style: str | None = None) -> None:
     ar, ag, ab = primary_rgb
-    if is_air:
-        ctx.set_source_rgba(1.0, 1.0, 1.0, 0.98)
+    style = body_style if body_style is not None else ('white' if is_air else 'accent')
+    if style == 'white':
+        ctx.set_source_rgba(1.0, 1.0, 1.0, 1.0)
         ctx.fill_preserve()
-        ctx.set_source_rgba(0.15, 0.22, 0.32, 0.16)
+        ctx.set_source_rgba(0.15, 0.22, 0.32, 0.14)
+        ctx.set_line_width(0.95)
+        ctx.stroke()
+    elif style == 'black':
+        ctx.set_source_rgba(0.0, 0.0, 0.0, 1.0)
+        ctx.fill_preserve()
+        ctx.set_source_rgba(1.0, 1.0, 1.0, 0.22)
         ctx.set_line_width(0.95)
         ctx.stroke()
     else:
@@ -124,12 +148,9 @@ def _draw_expressive_eyes(
                 ctx.arc(-rx * 0.26 + px * 0.35, -ry * 0.28 + py * 0.35, rx * 0.32, 0.0, _TAU)
                 ctx.fill()
             elif ink_is_light:
-                # White/luminous eye: add a crisp dark-tinted pupil + tiny white sparkle glint
-                ctx.set_source_rgba(0.08, 0.12, 0.20, 0.92)
-                ctx.arc(px, py, rx * 0.50, 0.0, _TAU)
-                ctx.fill()
-                ctx.set_source_rgba(1.0, 1.0, 1.0, 0.95)
-                ctx.arc(px - rx * 0.26, py - ry * 0.26, rx * 0.22, 0.0, _TAU)
+                # White/luminous eye: crisp solid black sparkle glint (no grey haze)
+                ctx.set_source_rgba(0.0, 0.0, 0.0, 1.0)
+                ctx.arc(-rx * 0.28 + px * 0.4, -ry * 0.28 + py * 0.4, rx * 0.30, 0.0, _TAU)
                 ctx.fill()
             else:
                 # Dark ink eye: crisp bright specular catchlight glint
@@ -139,18 +160,19 @@ def _draw_expressive_eyes(
         ctx.restore()
 
 
-def _draw_mochi(ctx, gx: float, gy: float, blink: float, primary_rgb, ink, is_air: bool) -> None:
+def _draw_mochi(ctx, gx: float, gy: float, blink: float, primary_rgb, ink, body_style: str) -> None:
     ctx.move_to(-14.0, 4.0)
     ctx.curve_to(-18.0, -7.0, -9.0, -15.0, 0.0, -14.0)
     ctx.curve_to(12.0, -17.0, 19.0, -3.0, 14.0, 7.0)
     ctx.curve_to(9.0, 16.0, 4.0, 10.0, 0.0, 12.0)
     ctx.curve_to(-7.0, 16.0, -14.0, 12.0, -14.0, 4.0)
     ctx.close_path()
-    _fill_body(ctx, primary_rgb, is_air)
+    _fill_body(ctx, primary_rgb, body_style == 'white', body_style=body_style)
 
-    ctx.set_source_rgba(1.0, 1.0, 1.0, 0.34)
-    ctx.arc(-6.0, -8.0, 2.4, 0.0, _TAU)
-    ctx.fill()
+    if body_style != 'black':
+        ctx.set_source_rgba(1.0, 1.0, 1.0, 0.34)
+        ctx.arc(-6.0, -8.0, 2.4, 0.0, _TAU)
+        ctx.fill()
 
     _draw_expressive_eyes(ctx, (-4.2, 4.8), -1.0, gx, gy, blink, ink)
     ctx.set_source_rgb(*ink)
