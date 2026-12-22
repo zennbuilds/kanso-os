@@ -1273,7 +1273,7 @@ poweroff: true
             fake_try_live = root / "fake-try-live"
             fake_try_live.write_text(
                 "#!/usr/bin/env bash\n"
-                f"echo \"try-live\" >> {json.dumps(str(log_file))}\n"
+                f"echo \"try-live:$*\" >> {json.dumps(str(log_file))}\n"
                 "exit 0\n",
                 encoding="utf-8",
             )
@@ -1290,7 +1290,68 @@ poweroff: true
             lines = log_file.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(lines), 2)
             self.assertTrue(lines[0].startswith("installer:--discover-cidata-mode"))
-            self.assertEqual(lines[1], "try-live")
+            self.assertEqual(lines[1], "try-live:--ephemeral")
+
+    def test_try_live_ephemeral_mode_hides_live_install_entry(self) -> None:
+        script = ISO_DIR / "airootfs" / "usr" / "local" / "bin" / "kanso-try-live"
+        with tempfile.TemporaryDirectory() as tmp:
+            empty_cidata = Path(tmp) / "empty-cidata"
+            empty_cidata.mkdir()
+            marker_cidata = Path(tmp) / "marker-cidata"
+            marker_cidata.mkdir()
+            (marker_cidata / "kanso-try-live").write_text('{"mode": "try_live"}\n', encoding="utf-8")
+
+            # Normal USB live boot keeps Install Kanso OS visible.
+            usb = subprocess.run(
+                ["bash", str(script), "--dry-run"],
+                env={**os.environ, "KANSO_CIDATA_DIR": str(empty_cidata)},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(usb.returncode, 0, usb.stderr)
+            self.assertIn("ephemeral: false", usb.stdout)
+            self.assertIn("hide_live_install: false", usb.stdout)
+
+            # Explicit --ephemeral flag hides Install Kanso OS.
+            eph_flag = subprocess.run(
+                ["bash", str(script), "--dry-run", "--ephemeral"],
+                env={**os.environ, "KANSO_CIDATA_DIR": str(empty_cidata)},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(eph_flag.returncode, 0, eph_flag.stderr)
+            self.assertIn("ephemeral: true", eph_flag.stdout)
+            self.assertIn("hide_live_install: true", eph_flag.stdout)
+
+            # CIDATA kanso-try-live marker also triggers ephemeral mode automatically.
+            eph_cidata = subprocess.run(
+                ["bash", str(script), "--dry-run"],
+                env={**os.environ, "KANSO_CIDATA_DIR": str(marker_cidata)},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(eph_cidata.returncode, 0, eph_cidata.stderr)
+            self.assertIn("ephemeral: true", eph_cidata.stdout)
+            self.assertIn("hide_live_install: true", eph_cidata.stdout)
+
+            # Env override also triggers ephemeral mode.
+            eph_env = subprocess.run(
+                ["bash", str(script), "--dry-run"],
+                env={**os.environ, "KANSO_CIDATA_DIR": str(empty_cidata), "KANSO_TRY_LIVE_EPHEMERAL": "1"},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(eph_env.returncode, 0, eph_env.stderr)
+            self.assertIn("ephemeral: true", eph_env.stdout)
+            self.assertIn("hide_live_install: true", eph_env.stdout)
+
+        script_text = script.read_text(encoding="utf-8")
+        self.assertIn("try-live-ephemeral", script_text)
+        self.assertIn("org.kanso_os.LiveInstall.desktop", script_text)
 
     def test_engine_dry_run_and_sha256_verification(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

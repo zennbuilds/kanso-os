@@ -59,7 +59,7 @@ if [[ "${cidata_mode}" == "try_live" ]]; then
   if [[ -f "${STATE_DIR}/keymap.env" ]]; then
     apply_saved_keymap
   fi
-  exec "${TRY_LIVE_BIN}"
+  exec "${TRY_LIVE_BIN}" --ephemeral
 elif [[ "${cidata_mode}" == "install" ]]; then
   set +e
   "${INSTALLER_BIN}" --autoinstall-discovered

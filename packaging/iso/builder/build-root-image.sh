@@ -381,6 +381,7 @@ kanso-live ALL=(ALL:ALL) NOPASSWD: ALL
 EOF
 chmod 0440 "${TRY_ROOT}/etc/sudoers.d/10-kanso-live"
 
+# Stage for normal USB live boots; kanso-try-live removes this in ephemeral CIDATA try_live mode.
 cat > "${TRY_ROOT}/usr/local/share/applications/org.kanso_os.LiveInstall.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
