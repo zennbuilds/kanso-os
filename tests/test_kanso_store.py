@@ -1222,6 +1222,23 @@ class TestCuratedCatalogIntegrity(unittest.TestCase):
         self.assertEqual(kanso_store.SYSTEM_ICON_NAMES["vscode"][0], "visual-studio-code")
         self.assertEqual(kanso_store.SYSTEM_ICON_NAMES["proton-vpn"], ("proton-vpn-logo",))
 
+    def test_ai_harnesses_resolve_curated_store_icons(self) -> None:
+        import xml.etree.ElementTree as ET
+
+        harnesses = self.catalog.get("agent_harnesses", [])
+        for h in harnesses:
+            hid = h["id"]
+            self.assertIn(hid, kanso_store.SYSTEM_ICON_NAMES, hid)
+            self.assertTrue(kanso_store.SYSTEM_ICON_NAMES[hid], hid)
+        for hid in ("claude", "openai", "opencode", "openclaw"):
+            resolved = kanso_store._resolve_system_app_icon_file(hid)
+            self.assertIsNotNone(resolved, hid)
+            self.assertEqual(resolved.parent, REPO_ROOT / "assets/icons/store", hid)
+            raw = resolved.read_text(encoding="utf-8")
+            self.assertNotIn("<animate", raw, hid)
+            root = ET.fromstring(raw)
+            self.assertEqual(root.attrib.get("viewBox"), "0 0 64 64", hid)
+
     def test_allowlist_has_every_official_package_and_zero_aur(self) -> None:
         allowlist = kanso_pkg_helper.load_allowlist()
         for app in self.apps:
