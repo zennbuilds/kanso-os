@@ -341,6 +341,10 @@ def build(app, box, data):
                 rgb(app.palette['primary']),
                 is_air=(app.palette.get('material') == 'y2k_air' or app.palette.get('theme') == 'y2k_air'),
                 is_light=(sum(rgb(app.palette['bg'])) > 1.5),
+                is_cloud=(
+                    app.palette.get('theme') in {'cloud', 'cloud_ink'}
+                    or app.palette.get('material') in {'cloud', 'cloud_ink'}
+                ),
             )
         )
         avatar_previews.append(preview)
