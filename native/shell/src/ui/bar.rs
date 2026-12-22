@@ -365,6 +365,7 @@ pub struct BarManager {
     pub last_hypr: Option<HyprSnapshot>,
     pub last_status: BarStatusSnapshot,
     pub night_unavailable: Option<String>,
+    pub night_supported: bool,
 }
 
 impl BarManager {
@@ -401,6 +402,7 @@ impl BarManager {
             last_hypr: None,
             last_status: BarStatusSnapshot::default(),
             night_unavailable: None,
+            night_supported: crate::state::night_light::is_supported(),
         }
     }
 
@@ -868,6 +870,7 @@ impl BarManager {
             self.prefs.icon_size,
             Box::new(move || night_cb()),
         );
+        night.0.set_visible(self.night_supported);
 
         let ctrl_bt = Rc::clone(&callbacks.on_open_controls);
         let mon_bt = monitor.clone();
@@ -1625,6 +1628,13 @@ impl BarManager {
 
     /// Immediately update the Night Light bar button icon and tooltip across all monitors.
     pub fn apply_night_light_state(&mut self, night_enabled: bool) {
+        if !self.night_supported {
+            self.last_status.night_enabled = false;
+            for bar in &self.bars {
+                bar.status_button(StatusSlot::Night).set_visible(false);
+            }
+            return;
+        }
         self.last_status.night_enabled = night_enabled;
         if night_enabled {
             self.night_unavailable = None;

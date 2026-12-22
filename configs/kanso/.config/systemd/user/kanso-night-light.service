@@ -2,6 +2,7 @@
 Description=Desktop night light
 PartOf=kanso-desktop-session.target
 ConditionEnvironment=WAYLAND_DISPLAY
+ConditionVirtualization=!vm
 StartLimitIntervalSec=30
 StartLimitBurst=5
 

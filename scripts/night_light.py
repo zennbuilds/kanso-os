@@ -2,6 +2,7 @@
 """Control the session's night light, starting our backend only when requested."""
 import argparse
 import fcntl
+from functools import lru_cache
 import os
 from pathlib import Path
 import shutil
@@ -10,6 +11,26 @@ import time
 
 UNIT = 'kanso-night-light.service'
 STARTUP_TIMEOUT_S = 3.5
+
+
+@lru_cache(maxsize=1)
+def is_vm():
+    """Return True when running inside a virtual machine (`systemd-detect-virt --vm --quiet`)."""
+    try:
+        result = subprocess.run(
+            ['systemd-detect-virt', '--vm', '--quiet'],
+            capture_output=True,
+            timeout=1,
+            check=False,
+        )
+        return result.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def is_supported():
+    """Return True when Night Light (`hyprsunset`) is supported on this host."""
+    return not is_vm()
 
 
 def ipc(*args):
@@ -28,6 +49,8 @@ def ipc(*args):
 
 
 def status():
+    if is_vm():
+        return {'available': False, 'enabled': False}
     temperature = ipc('temperature')
     if not temperature or not temperature.isdigit():
         return {'available': False, 'enabled': False}
@@ -42,6 +65,8 @@ def temperature():
 
 
 def apply_strength():
+    if is_vm():
+        return
     runtime = Path(os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}'))
     with (runtime / 'kanso-night-light.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -60,6 +85,8 @@ def toggle():
 
 
 def _toggle():
+    if is_vm():
+        raise RuntimeError('Night light is unavailable inside virtual machines.')
     current = status()
     if not current['available']:
         if not shutil.which('hyprsunset'):

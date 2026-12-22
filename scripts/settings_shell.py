@@ -210,8 +210,10 @@ def build(app, box, data):
     app.row(indicators, 'Laptop status icon', 'Shows external display and battery saver status.',
             app.toggle(data['status_led'], lambda value: app.change(lambda: app.backend.shell_change(status_led=value), refresh=False)),
             aliases='led status dot light battery mode indicator')
-    strength = app.slider(data['night_strength'], lambda value: app.change(lambda: app.backend.shell_change(night_strength=value), refresh=False))
-    app.row(indicators, 'Night light strength', '', strength)
+    import night_light
+    if night_light.is_supported():
+        strength = app.slider(data['night_strength'], lambda value: app.change(lambda: app.backend.shell_change(night_strength=value), refresh=False))
+        app.row(indicators, 'Night light strength', '', strength)
     icons = list(LAUNCHER_ICONS)
     app.row(indicators, 'Launcher icon', '',
             app.dropdown(list(LAUNCHER_ICONS.values()), icons.index(data['launcher_icon']), lambda index: app.change(lambda: app.backend.shell_change(launcher_icon=icons[index]), refresh=False,
