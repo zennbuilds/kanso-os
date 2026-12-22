@@ -27,15 +27,20 @@ class LocalConfigOverridesTests(unittest.TestCase):
             proc = subprocess.run(["zsh", "-n", str(zshrc)], capture_output=True, text=True)
             self.assertEqual(proc.returncode, 0, proc.stderr)
 
-    def test_nvim_keeps_mutable_state_in_stdpath_state_and_loads_local_options(self):
-        lazy_text = (ROOT / "configs/nvim/.config/nvim/lua/config/lazy.lua").read_text(encoding="utf-8")
-        self.assertIn('vim.fn.stdpath("state")', lazy_text)
-        self.assertIn('vim.g.lazyvim_json', lazy_text)
-        self.assertIn('lockfile = lazy_lockfile', lazy_text)
-
-        options_text = (ROOT / "configs/nvim/.config/nvim/lua/config/options.lua").read_text(encoding="utf-8")
-        self.assertIn('/lua/config/local.lua', options_text)
-        self.assertIn('dofile(local_options)', options_text)
+    def test_nvim_ships_stock_lazyvim_starter_pinned_with_only_kanso_overlay(self):
+        overlay = sorted(
+            str(p.relative_to(ROOT / "configs/nvim/.config/nvim"))
+            for p in (ROOT / "configs/nvim/.config/nvim").rglob("*")
+            if p.is_file()
+        )
+        self.assertEqual(
+            overlay,
+            ["colors/kanso-generated.lua", "lua/plugins/kanso-theme.lua", "lua/plugins/treesitter.lua"],
+        )
+        pkgbuild = (ROOT / "packaging/kanso/kanso-defaults/PKGBUILD").read_text(encoding="utf-8")
+        self.assertRegex(pkgbuild, r"_lazyvim_starter_rev=[0-9a-f]{40}\n")
+        self.assertIn("https://github.com/LazyVim/starter/archive/${_lazyvim_starter_rev}.tar.gz", pkgbuild)
+        self.assertRegex(pkgbuild, r"sha256sums=\('[0-9a-f]{64}'\)")
 
     def test_nvim_treesitter_skips_auto_install_without_c_compiler(self):
         plugin = ROOT / "configs/nvim/.config/nvim/lua/plugins/treesitter.lua"
