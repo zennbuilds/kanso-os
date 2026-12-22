@@ -418,11 +418,8 @@ path, colors, theme, mode = sys.argv[1:]
 palette = {key: value[:7] for key, value in json.loads(colors).items()}
 Path(path).write_text(json.dumps({**palette, 'theme': theme, 'mode': mode}) + '\n')
 PYNVIM
-if [[ -f "$THEME_DIR/theme.json" ]]; then
-    printf 'kanso-generated\n' >"$TXN_DIR/nvim-theme"
-else
-    printf 'catppuccin\n' >"$TXN_DIR/nvim-theme"
-fi
+# Every theme (including the Catppuccin ones) renders through the generated Kanso colorscheme.
+printf 'kanso-generated\n' >"$TXN_DIR/nvim-theme"
 printf 'This directory is managed by kanso.\n' >"$TXN_DIR/.managed-by-kanso"
 
 [[ -f "$TXN_DIR/current-wallpaper" && ! -L "$TXN_DIR/current-wallpaper" ]] || die "failed to stage a regular wallpaper file"
