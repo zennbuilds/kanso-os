@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="ocd-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#222020"/>
+      <stop offset="100%" stop-color="#131111"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#ocd-bg)"/>
+  <g transform="translate(11, 11) scale(0.42)">
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M80 88H20V12H80V88ZM35 27H65V72H35V27Z" fill="#f5f3f0"/>
+  </g>
+</svg>

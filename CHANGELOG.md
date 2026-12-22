@@ -7,6 +7,7 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 - Change the default theme for Try Kanso Live boots, fresh installs, `/etc/skel`, and the login greeter from Sea Glass (`sea_glass`) to Y2K Air (`y2k_air`, dark mode) while preserving existing user `preferences.json` choices.
 - Hide and gracefully disable Night Light (`hyprsunset`) inside virtual machines via `ConditionVirtualization=!vm` on `kanso-night-light.service` and `systemd-detect-virt --vm --quiet` guards in `scripts/night_light.py`, `scripts/settings_shell.py`, and `kanso-shell`, leaving bare-metal behavior unchanged.
 - Hide the `Install Kanso OS` desktop entry and record `/etc/kanso/try-live-ephemeral` when booted into `kanso-try` ephemeral VM mode (`CIDATA` `kanso-try-live` marker / `--ephemeral`), while keeping it visible on normal USB live boots.
+- Fix missing or inaccurate AI harness icons in Kanso Store by bundling official `64×64` SVG overrides for `openclaw`, `claude`, `openai`, and `opencode` under `assets/icons/store/`, searching user-local `hicolor` icon directories as a fallback, and adding a subtle trademark notice footer in the Apps view (curated desktop apps continue using WhiteSur).
 
 ## [0.1.2] - 2026-12-21
 

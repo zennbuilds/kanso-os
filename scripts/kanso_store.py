@@ -110,6 +110,7 @@ SYSTEM_ICON_NAMES: dict[str, tuple[str, ...]] = {
     "claude": ("claude", "claude-desktop"),
     "openai": ("openai", "chatgpt-desktop", "chatgpt", "gpt"),
     "opencode": ("opencode-desktop", "opencode"),
+    "openclaw": ("openclaw", "ai.openclaw.Desktop"),
 }
 
 SYSTEM_ICON_SEARCH_DIRS: tuple[Path, ...] = (
@@ -117,6 +118,8 @@ SYSTEM_ICON_SEARCH_DIRS: tuple[Path, ...] = (
     Path("/usr/share/icons/hicolor/scalable/apps"),
     Path("/usr/share/icons/hicolor/128x128/apps"),
     Path("/usr/share/icons/hicolor/64x64/apps"),
+    Path.home() / ".local/share/icons/hicolor/scalable/apps",
+    Path.home() / ".local/share/icons/hicolor/256x256/apps",
 )
 
 HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$")
@@ -204,8 +207,23 @@ def _resolve_store_asset(relpath: str) -> Path | None:
     return None
 
 
+def _resolve_bundled_store_icon_file(item_id: str) -> Path | None:
+    """Resolve curated Kanso Store SVG overrides (for missing or inaccurate theme icons)."""
+    for rel in (
+        f"assets/icons/store/{item_id}.svg",
+        f"icons/store/{item_id}.svg",
+    ):
+        path = _resolve_store_asset(rel)
+        if path is not None:
+            return path
+    return None
+
+
 def _resolve_system_app_icon_file(item_id: str) -> Path | None:
-    """Prefer real official icons from WhiteSur / hicolor icon themes when installed."""
+    """Prefer curated Store overrides, then real official icons from WhiteSur / hicolor."""
+    bundled = _resolve_bundled_store_icon_file(item_id)
+    if bundled is not None:
+        return bundled
     names = SYSTEM_ICON_NAMES.get(item_id, (item_id,))
     for search_dir in SYSTEM_ICON_SEARCH_DIRS:
         if not search_dir.is_dir():
@@ -521,6 +539,11 @@ flowbox.store-grid flowboxchild {{
 .item-summary {{
     font-size: 12.5px;
     color: {fg_muted};
+}}
+.store-trademark-notice {{
+    font-size: 11px;
+    color: {_rgba(fg_muted, 0.72)};
+    margin-bottom: 4px;
 }}
 .aur-tag {{
     background-color: {aur_bg};
@@ -1526,6 +1549,16 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         self._apps_empty_label.add_css_class("empty-state")
         self._apps_empty_label.set_visible(False)
         page.append(self._apps_empty_label)
+
+        trademark_lbl = Gtk.Label(
+            label="Product names and logos are trademarks of their respective owners.",
+            xalign=0.5,
+            wrap=True,
+        )
+        trademark_lbl.add_css_class("store-trademark-notice")
+        trademark_lbl.set_justify(Gtk.Justification.CENTER)
+        trademark_lbl.set_margin_top(20)
+        page.append(trademark_lbl)
 
         return self._wrap_scroll("apps", page)
 
