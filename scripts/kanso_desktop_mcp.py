@@ -465,7 +465,7 @@ def call_tool(name: str, arguments: object = None, backend=None, preferences: di
 
     if name == 'set_theme_mode':
         appearance = backend.appearance()
-        theme = appearance.get('theme', 'sea_glass')
+        theme = appearance.get('theme', 'y2k_air')
         backend.theme_change(theme, args['mode'])
         return {'theme': theme, 'mode': args['mode']}
 

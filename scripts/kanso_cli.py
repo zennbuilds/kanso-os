@@ -65,7 +65,7 @@ def _discover_themes(
 
     builtin_root = themes_dir or kanso_paths.themes_dir()
     state = state_dir or _state_dir()
-    active = _read_trimmed(state / "active-theme", "sea_glass")
+    active = _read_trimmed(state / "active-theme", "y2k_air")
     seen: set[str] = set()
     entries: list[dict[str, Any]] = []
 
@@ -177,7 +177,7 @@ def _cmd_status(args: argparse.Namespace) -> int:
         "install_mode": "checkout" if kanso_paths.is_checkout() else "packaged",
         "schema_version": CURRENT_SCHEMA,
         "theme": {
-            "active": _read_trimmed(state / "active-theme", "sea_glass"),
+            "active": _read_trimmed(state / "active-theme", "y2k_air"),
             "mode": _read_trimmed(state / "appearance-mode", "dark"),
             "auto_appearance": _read_trimmed(state / "auto-appearance", "disabled"),
             "wallpaper_source": _read_trimmed(state / "wallpaper-source", ""),
@@ -243,7 +243,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     active = _read_trimmed(state / "active-theme", "")
     theme_ids = {t["id"] for t in themes}
     if not active:
-        _add("active_theme", "warn", f"No active theme recorded in {state / 'active-theme'}", "Run: kanso theme set sea_glass")
+        _add("active_theme", "warn", f"No active theme recorded in {state / 'active-theme'}", "Run: kanso theme set y2k_air")
     elif active in theme_ids:
         _add("active_theme", "ok", f"Active theme '{active}' is present")
     else:
@@ -251,7 +251,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             "active_theme",
             "fail",
             f"Active theme '{active}' is not installed",
-            "Run: kanso theme set sea_glass",
+            "Run: kanso theme set y2k_air",
         )
 
     # 3. Preferences schema validation
@@ -277,7 +277,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 f"{ver}_icons",
                 "warn",
                 f"{ini} does not pin gtk-icon-theme-name",
-                "Run: kanso theme set sea_glass (or set gtk-icon-theme-name=Adwaita).",
+                "Run: kanso theme set y2k_air (or set gtk-icon-theme-name=Adwaita).",
             )
         elif _icon_theme_exists(icon_name):
             _add(f"{ver}_icons", "ok", f"{ver} icon theme '{icon_name}' is installed")
@@ -286,7 +286,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 f"{ver}_icons",
                 "fail",
                 f"{ver} points to missing icon theme '{icon_name}' (causes missing glyphs)",
-                "Set gtk-icon-theme-name=Adwaita in settings.ini or run: kanso theme set sea_glass",
+                "Set gtk-icon-theme-name=Adwaita in settings.ini or run: kanso theme set y2k_air",
             )
 
     # 5. Hyprland config presence
@@ -348,7 +348,7 @@ def _cmd_theme(args: argparse.Namespace) -> int:
 
     if action == "get":
         payload = {
-            "theme": _read_trimmed(state / "active-theme", "sea_glass"),
+            "theme": _read_trimmed(state / "active-theme", "y2k_air"),
             "mode": _read_trimmed(state / "appearance-mode", "dark"),
             "auto_appearance": _read_trimmed(state / "auto-appearance", "disabled"),
             "wallpaper_source": _read_trimmed(state / "wallpaper-source", ""),

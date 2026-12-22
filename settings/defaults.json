@@ -46,8 +46,8 @@
     "screensaver": 300
   },
   "appearance": {
-    "theme": "sea_glass",
-    "mode": "light",
+    "theme": "y2k_air",
+    "mode": "dark",
     "auto": false,
     "distro_name": "Kanso OS",
     "window_decorations": {

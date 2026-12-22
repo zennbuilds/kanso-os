@@ -88,10 +88,10 @@ package() {
   fi
   printf '# Managed by Settings; automatic profiles resumed.\n' > "${skel}/.config/kanshi/kanso-settings.conf"
 
-  # 8. Generate clean packaged /etc/skel defaults and Sea Glass dark theme state (no developer monitor/keymap overrides).
+  # 8. Generate clean packaged /etc/skel defaults and Y2K Air dark theme state (no developer monitor/keymap overrides).
   install -dm755 "${skel}/.config/kanso" "${skel}/.local/state/kanso"
-  local _palette_sea="${src}/themes/sea_glass/palette.toml"
-  KANSO_PACKAGED=1 PYTHONPATH="${src}/scripts" python - "${src}" "${skel}" "${_palette_sea}" <<'PYSKEL'
+  local _palette_y2k_air="${src}/themes/y2k_air/palette.toml"
+  KANSO_PACKAGED=1 PYTHONPATH="${src}/scripts" python - "${src}" "${skel}" "${_palette_y2k_air}" <<'PYSKEL'
 import json
 import shutil
 import subprocess
@@ -110,7 +110,7 @@ from surface_effects import shell_opacity
 
 defaults = json.loads((src / "settings" / "defaults.json").read_text(encoding="utf-8"))
 defaults.setdefault("hyprland", {})["input:kb_layout"] = "us"
-defaults.setdefault("appearance", {}).update(theme="sea_glass", mode="dark")
+defaults.setdefault("appearance", {}).update(theme="y2k_air", mode="dark")
 defaults.setdefault("shell", {})["style"] = "sea_glass"
 
 # Write clean initial user preferences file inside /etc/skel/.config/kanso/.
@@ -148,33 +148,33 @@ lua_lines = [
 ]
 (hypr_dir / "kanso-settings.lua").write_text("\n".join(lua_lines) + "\n", encoding="utf-8")
 
-# Seed Sea Glass dark runtime theme state under /etc/skel/.local/state/kanso/.
+# Seed Y2K Air dark runtime theme state under /etc/skel/.local/state/kanso/.
 state_dir = skel / ".local" / "state" / "kanso"
-theme_src = src / "themes" / "sea_glass"
+theme_src = src / "themes" / "y2k_air"
 (state_dir / ".managed-by-kanso").write_text("This directory is managed by kanso.\n", encoding="utf-8")
-(state_dir / "active-theme").write_text("sea_glass\n", encoding="utf-8")
+(state_dir / "active-theme").write_text("y2k_air\n", encoding="utf-8")
 (state_dir / "appearance-mode").write_text("dark\n", encoding="utf-8")
-(state_dir / "wallpaper-source").write_text("/usr/share/kanso/themes/sea_glass/wp-dark.png\n", encoding="utf-8")
+(state_dir / "wallpaper-source").write_text("/usr/share/kanso/themes/y2k_air/wp.png\n", encoding="utf-8")
 for src_name, dst_name in (
     ("hyprland.lua", "hyprland-theme.lua"),
     ("kittycolors.conf", "kitty-theme.conf"),
 ):
     shutil.copyfile(theme_src / src_name, state_dir / dst_name)
-wp_dark = src / "assets" / "wallpapers" / "sea-glass-platform-dark.png"
+wp_dark = src / "assets" / "wallpapers" / "y2k-orbital-dark.png"
 if wp_dark.is_file():
     shutil.copyfile(wp_dark, state_dir / "current-wallpaper")
-elif (theme_src / "wp-dark.png").is_file():
-    shutil.copyfile((theme_src / "wp-dark.png").resolve(), state_dir / "current-wallpaper")
+elif (theme_src / "wp.png").is_file():
+    shutil.copyfile((theme_src / "wp.png").resolve(), state_dir / "current-wallpaper")
 
 palette = dict(tomllib.loads(palette_toml.read_text(encoding="utf-8"))["styling"]["palette"])
 gtk_palette = dict(palette)
-gtk_palette["surface_opacity"] = shell_opacity(effective_shell_prefs(defaults.get("shell", {})), "sea_glass")
-gtk_palette["theme"] = "sea_glass"
-gtk_palette["material"] = "sea_glass"
+gtk_palette["surface_opacity"] = shell_opacity(effective_shell_prefs(defaults.get("shell", {})), "y2k_air")
+gtk_palette["theme"] = "y2k_air"
+gtk_palette["material"] = "y2k_air"
 (state_dir / "gtk-apps-theme.json").write_text(json.dumps(gtk_palette) + "\n", encoding="utf-8")
 
 nvim_palette = {k: v[:7] for k, v in palette.items()}
-nvim_palette.update(theme="sea_glass", mode="dark")
+nvim_palette.update(theme="y2k_air", mode="dark")
 (state_dir / "nvim-palette.json").write_text(json.dumps(nvim_palette) + "\n", encoding="utf-8")
 (state_dir / "nvim-theme").write_text("kanso-generated\n", encoding="utf-8")
 (state_dir / "hyprland-settings.lua").write_text("", encoding="utf-8")

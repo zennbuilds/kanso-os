@@ -1353,6 +1353,34 @@ poweroff: true
         self.assertIn("try-live-ephemeral", script_text)
         self.assertIn("org.kanso_os.LiveInstall.desktop", script_text)
 
+    def test_default_theme_is_y2k_air_across_live_installer_and_defaults(self) -> None:
+        repo_root = ISO_DIR.parents[1]
+        defaults = json.loads((repo_root / "settings" / "defaults.json").read_text(encoding="utf-8"))
+        self.assertEqual(defaults["appearance"]["theme"], "y2k_air")
+        self.assertEqual(defaults["appearance"]["mode"], "dark")
+
+        greeter = json.loads((repo_root / "system" / "greeter" / "appearance.json").read_text(encoding="utf-8"))
+        self.assertEqual(greeter["colors"]["theme"], "y2k_air")
+        self.assertEqual(greeter["colors"]["material"], "y2k_air")
+        self.assertEqual(greeter["mode"], "dark")
+
+        try_live_text = (ISO_DIR / "airootfs" / "usr" / "local" / "bin" / "kanso-try-live").read_text(encoding="utf-8")
+        self.assertIn("themes/y2k_air", try_live_text)
+        self.assertIn('theme="y2k_air", mode="dark"', try_live_text)
+        self.assertIn("y2k-orbital-dark.png", try_live_text)
+
+        engine_text = (ISO_DIR / "airootfs" / "usr" / "share" / "kanso-iso" / "kanso_installer" / "engine.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('"themes" / "y2k_air"', engine_text)
+        self.assertIn('theme="y2k_air", mode="dark"', engine_text)
+        self.assertIn("y2k-orbital-dark.png", engine_text)
+
+        pkgbuild_text = (repo_root / "packaging" / "kanso" / "kanso-defaults" / "PKGBUILD").read_text(encoding="utf-8")
+        self.assertIn("themes/y2k_air/palette.toml", pkgbuild_text)
+        self.assertIn('theme="y2k_air", mode="dark"', pkgbuild_text)
+        self.assertIn("y2k-orbital-dark.png", pkgbuild_text)
+
     def test_engine_dry_run_and_sha256_verification(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
