@@ -1122,6 +1122,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         self._watch_theme_palette()
         self.switch_view(start_view)
         if auto_check_updates:
+            self._executor.submit(self.backend.cleanup_stale_downloads)
             self.refresh_all_async()
         else:
             pkgs = self.backend.installed_pacman_packages()

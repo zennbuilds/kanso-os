@@ -341,6 +341,63 @@ class TestKansoStoreBackendLanes(unittest.TestCase):
             with self.assertRaises(backend_mod.StoreError):
                 backend_mod.safe_extract_tarball(evil_tar, root / "extract-dest")
 
+    def test_cleanup_stale_downloads_and_failed_runtime_cleanup(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="kanso-cleanup-") as tmp:
+            root = Path(tmp)
+            paths = _make_paths(root)
+            old_ts = 1_000_000.0
+
+            # Seed stale artifacts across OpenClaw, .part, Whisper blobs, and staging/backup dirs.
+            oc_stale = paths.home / ".local/share/kanso/openclaw/.install-deadbeef"
+            oc_stale.mkdir(parents=True)
+            (oc_stale / "partial.tgz").write_bytes(b"old")
+            part_stale = paths.models_dir / ".kanso-dl-old.part"
+            part_stale.parent.mkdir(parents=True, exist_ok=True)
+            part_stale.write_bytes(b"old")
+            os.utime(part_stale, (old_ts, old_ts))
+            part_fresh = paths.models_dir / ".kanso-dl-fresh.part"
+            part_fresh.write_bytes(b"live")
+            blob_stale = paths.speech_models_dir / "repo/blobs/abc.incomplete"
+            blob_stale.parent.mkdir(parents=True, exist_ok=True)
+            blob_stale.write_bytes(b"old")
+            os.utime(blob_stale, (old_ts, old_ts))
+            swap_stale = paths.home / ".local/share/.Antigravity-x64.staging-1234"
+            swap_stale.mkdir(parents=True)
+            os.utime(swap_stale, (old_ts, old_ts))
+
+            def _failing_runner(argv, timeout=300):
+                # Simulate npm creating partial node_modules before failing.
+                if argv[0] == "npm" and "--prefix" in argv:
+                    prefix = Path(argv[argv.index("--prefix") + 1])
+                    (prefix / "node_modules").mkdir(parents=True, exist_ok=True)
+                return subprocess.CompletedProcess(list(argv), 1, stdout="", stderr="network error")
+
+            backend = backend_mod.KansoStoreBackend(
+                paths=paths,
+                runner=_failing_runner,
+                which=lambda n: f"/usr/bin/{n}" if n == "npm" else None,
+            )
+            removed = backend.cleanup_stale_downloads(max_age_seconds=3600.0)
+            self.assertGreaterEqual(removed, 4)
+            self.assertFalse(oc_stale.exists())
+            self.assertFalse(part_stale.exists())
+            self.assertTrue(part_fresh.exists(), "Fresh in-flight .part files must not be removed")
+            self.assertFalse(blob_stale.exists())
+            self.assertFalse(swap_stale.exists())
+
+            # Failed fresh npm runtime install removes partial install_dir cleanly.
+            with self.assertRaises(backend_mod.StoreError):
+                backend.install("antigravity:cli")
+            self.assertFalse((paths.runtimes_dir / "antigravity-cli").exists())
+
+            # Existing receipt-backed runtime is preserved if an update fails.
+            existing = paths.runtimes_dir / "antigravity-cli"
+            existing.mkdir(parents=True)
+            (existing / "receipt.json").write_text('{"schema_version": 1}', encoding="utf-8")
+            with self.assertRaises(backend_mod.StoreError):
+                backend.install("antigravity:cli")
+            self.assertTrue((existing / "receipt.json").is_file())
+
     def test_split_official_vs_community_aur_honest_errors_and_interactive_detection(self) -> None:
         with tempfile.TemporaryDirectory(prefix="kanso-updates-") as tmp:
             root = Path(tmp)

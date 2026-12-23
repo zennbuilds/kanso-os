@@ -123,6 +123,34 @@ class OpenClawInstallTests(unittest.TestCase):
         self.assertFalse((self.root / 'pin.json').exists())
         self.assertEqual(openclaw_install.manifest(self.root)['version'], self.pin['version'])
 
+    def test_update_prunes_superseded_versions_and_sweeps_stale_stages(self):
+        override = {
+            **self.pin,
+            'version': '2026.12.10',
+            'tag': 'v2026.12.10',
+            'revision': '',
+            'archive': {**self.pin['archive'], 'url': 'https://registry.npmjs.org/openclaw/-/openclaw-2026.12.10.tgz'},
+        }
+        v1_ok = MagicMock(returncode=0, stdout=f"openclaw {self.pin['version']}\n", stderr='')
+        v2_ok = MagicMock(returncode=0, stdout='openclaw 2026.12.10\n', stderr='')
+        with patch.object(openclaw_install, 'check_dependencies'), \
+             patch.object(openclaw_install, 'download', side_effect=self._fake_download), \
+             patch.object(openclaw_install, '_install_from_archive', side_effect=self._fake_npm_install):
+            with patch('openclaw_install.subprocess.run', return_value=v1_ok):
+                openclaw_install.install(self.root)
+            stale_stage = self.root / '.install-crashed123'
+            stale_stage.mkdir()
+            (stale_stage / 'partial.tgz').write_bytes(b'junk')
+            with patch('openclaw_install.subprocess.run', return_value=v2_ok):
+                openclaw_install.install(self.root, pin=override)
+
+        self.assertFalse(stale_stage.exists(), 'Orphaned .install-* stage dir must be swept under lock')
+        self.assertFalse((self.root / self.pin['version']).exists(), 'Old OpenClaw version dir must be pruned')
+        self.assertTrue((self.root / '2026.12.10').is_dir())
+        receipt = openclaw_install.read_receipt(self.root)
+        self.assertEqual(receipt['version'], '2026.12.10')
+        self.assertTrue(all(k.startswith('2026.12.10/') for k in receipt['files']))
+
     def test_legacy_cleanup_removes_only_legacy_runtime_tree(self):
         home = self.root.parent / 'legacy-home'
         legacy_runtime = home / '.local/share/zen-desktop/openclaw/2026.11.6'
