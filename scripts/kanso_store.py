@@ -9,10 +9,12 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
+import math
 from pathlib import Path
 import re
 import sys
 import threading
+import time
 from typing import Any, Callable
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -300,7 +302,7 @@ def _make_brand_paintable(color: str | None = None) -> Gdk.Paintable | None:
     return None
 
 
-def _make_brand_icon(size: int = 38, color: str | None = None) -> Gtk.Image:
+def _make_brand_icon(size: int = 22, color: str | None = None) -> Gtk.Image:
     """Return the crisp geometric Kanso K symbolic icon."""
     paintable = _make_brand_paintable(color)
     if paintable is not None:
@@ -326,8 +328,133 @@ def _make_brand_icon(size: int = 38, color: str | None = None) -> Gtk.Image:
     return img
 
 
+class _StoreSpinner(Gtk.DrawingArea):
+    """Crisp Cairo frame-clock spinner — always animates smoothly independent of icon/GTK themes."""
+
+    def __init__(self, size: int = 14, color_fn: Callable[[], str] | None = None) -> None:
+        super().__init__()
+        self._size = int(size)
+        self._color_fn = color_fn
+        self._spinning = False
+        self._tick_id: int | None = None
+        self._start_time = time.monotonic()
+        self.set_content_width(self._size)
+        self.set_content_height(self._size)
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.CENTER)
+        self.add_css_class("store-spinner")
+        self.set_draw_func(self._draw)
+        self.connect("map", self._on_map)
+        self.connect("unmap", self._on_unmap)
+
+    def start(self) -> None:
+        self._spinning = True
+        self._start_time = time.monotonic()
+        self._ensure_tick()
+        self.queue_draw()
+
+    def stop(self) -> None:
+        self._spinning = False
+        self._remove_tick()
+        self.queue_draw()
+
+    def is_spinning(self) -> bool:
+        return self._spinning
+
+    @staticmethod
+    def _animations_enabled() -> bool:
+        settings = Gtk.Settings.get_default()
+        return True if settings is None else bool(settings.get_property("gtk-enable-animations"))
+
+    def _ensure_tick(self) -> None:
+        if self._spinning and self.get_mapped() and self._tick_id is None and self._animations_enabled():
+            self._tick_id = self.add_tick_callback(self._tick)
+
+    def _remove_tick(self) -> None:
+        if self._tick_id is not None:
+            self.remove_tick_callback(self._tick_id)
+            self._tick_id = None
+
+    def _on_map(self, *_args: Any) -> None:
+        self._ensure_tick()
+
+    def _on_unmap(self, *_args: Any) -> None:
+        self._remove_tick()
+
+    def _tick(self, _widget: Gtk.Widget, _clock: Any) -> bool:
+        if not self._spinning or not self.get_mapped() or not self._animations_enabled():
+            self._tick_id = None
+            return False
+        self.queue_draw()
+        return True
+
+    def _draw(self, _area: Gtk.DrawingArea, ctx: Any, width: int, height: int) -> None:
+        import cairo
+
+        hex_color = self._color_fn() if callable(self._color_fn) else SEA_GLASS_FALLBACK_PALETTE["primary"]
+        r_i, g_i, b_i = _hex_rgb(hex_color)
+        r, g, b = r_i / 255.0, g_i / 255.0, b_i / 255.0
+        cx, cy = width / 2.0, height / 2.0
+        stroke = max(1.6, min(width, height) * 0.135)
+        radius = min(width, height) / 2.0 - stroke / 2.0 - 0.5
+        if radius <= 1.0:
+            return
+        ctx.set_line_width(stroke)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.set_source_rgba(r, g, b, 0.22)
+        ctx.arc(cx, cy, radius, 0, 2 * math.pi)
+        ctx.stroke()
+        elapsed = (time.monotonic() - self._start_time) if (self._spinning and self._animations_enabled()) else 0.0
+        angle = (elapsed * 5.6) % (2 * math.pi) - math.pi / 2.0
+        ctx.set_source_rgba(r, g, b, 0.96)
+        ctx.arc(cx, cy, radius, angle, angle + math.pi * 1.15)
+        ctx.stroke()
+
+
+class _ClampContainer(Gtk.Widget):
+    """Centers content with a balanced max width on wide windows while staying fluid down to narrow widths."""
+
+    def __init__(self, child: Gtk.Widget, max_width: int = 1040) -> None:
+        super().__init__()
+        self._max_width = int(max_width)
+        self._child = child
+        self._child.set_parent(self)
+        self.set_hexpand(True)
+        self.set_vexpand(True)
+
+    def do_dispose(self) -> None:  # type: ignore[override]
+        if self._child is not None:
+            self._child.unparent()
+            self._child = None  # type: ignore[assignment]
+        Gtk.Widget.do_dispose(self)
+
+    def do_get_request_mode(self) -> Gtk.SizeRequestMode:  # type: ignore[override]
+        return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
+
+    def do_measure(self, orientation: Gtk.Orientation, for_size: int) -> tuple[int, int, int, int]:  # type: ignore[override]
+        if self._child is None:
+            return (0, 0, -1, -1)
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            min_w, nat_w, min_b, nat_b = self._child.measure(orientation, -1)
+            return (min_w, min(nat_w, self._max_width), min_b, nat_b)
+        eff_w = min(for_size, self._max_width) if for_size > 0 else -1
+        return self._child.measure(orientation, eff_w)
+
+    def do_size_allocate(self, width: int, height: int, baseline: int) -> None:  # type: ignore[override]
+        if self._child is None:
+            return
+        alloc_w = min(width, self._max_width)
+        x = (width - alloc_w) // 2
+        alloc = Gdk.Rectangle()
+        alloc.x = x
+        alloc.y = 0
+        alloc.width = alloc_w
+        alloc.height = height
+        self._child.size_allocate(alloc, baseline)
+
+
 def build_store_css(palette: dict[str, str]) -> str:
-    """Generate restrained, Apple-concentric GTK4 CSS harmonized with Kanso OS themes."""
+    """Generate restrained, editorial concentric GTK4 CSS harmonized with Kanso OS themes."""
     bg = palette["bg"]
     surface = palette["surface"]
     elevated = palette["elevated"]
@@ -340,23 +467,32 @@ def build_store_css(palette: dict[str, str]) -> str:
     is_light = _luminance(bg) > 0.35
 
     on_primary = _ink_on(primary)
-    card_bg = _rgba(surface, 0.76)
-    card_hover = _rgba(elevated, 0.94 if is_light else 0.62)
-    hairline = _rgba("#000000", 0.08) if is_light else _rgba("#ffffff", 0.08)
-    card_border = _rgba("#000000", 0.09) if is_light else _rgba("#ffffff", 0.09)
-    seg_bg = _rgba("#000000", 0.05) if is_light else _rgba("#ffffff", 0.06)
-    pill_bg = _rgba("#000000", 0.055) if is_light else _rgba("#ffffff", 0.07)
-    pill_hover = _rgba("#000000", 0.10) if is_light else _rgba("#ffffff", 0.12)
-    soft_primary_bg = _rgba(primary, 0.15 if is_light else 0.17)
-    soft_primary_hover = _rgba(primary, 0.24 if is_light else 0.27)
+    on_fg = bg
+    card_bg = _rgba(surface, 0.88 if is_light else 0.72)
+    card_hover = _rgba(elevated, 0.92 if is_light else 0.56)
+    hairline = _rgba("#000000", 0.08) if is_light else _rgba("#ffffff", 0.075)
+    card_border = _rgba("#000000", 0.085) if is_light else _rgba("#ffffff", 0.08)
+    card_border_hover = _rgba("#000000", 0.14) if is_light else _rgba("#ffffff", 0.15)
+    seg_bg = _rgba("#000000", 0.04) if is_light else _rgba("#ffffff", 0.045)
+    pill_bg = _rgba("#000000", 0.045) if is_light else _rgba("#ffffff", 0.055)
+    pill_hover = _rgba("#000000", 0.085) if is_light else _rgba("#ffffff", 0.10)
+    pill_border = _rgba("#000000", 0.06) if is_light else _rgba("#ffffff", 0.065)
+    soft_primary_bg = _rgba(primary, 0.11 if is_light else 0.13)
+    soft_primary_hover = _rgba(primary, 0.18 if is_light else 0.22)
+    soft_primary_border = _rgba(primary, 0.24 if is_light else 0.28)
     soft_primary_ink = _ink_on(bg) if is_light and _contrast_ratio(primary, bg) < 3.5 else primary
-    aur_bg = _rgba(yellow, 0.16)
+    aur_bg = _rgba(yellow, 0.10 if is_light else 0.11)
+    aur_border = _rgba(yellow, 0.24 if is_light else 0.26)
     aur_ink = "#8a5a00" if is_light else yellow
-    ok_bg = _rgba(green, 0.15)
+    ok_bg = _rgba(green, 0.12)
+    ok_border = _rgba(green, 0.24)
     ok_ink = "#116b3b" if is_light else green
-    toast_bg = _rgba(elevated, 0.95)
-    toast_border = _rgba("#000000", 0.12) if is_light else _rgba("#ffffff", 0.14)
-    toast_shadow = _rgba("#000000", 0.14 if is_light else 0.32)
+    recessed_bg = _rgba("#000000", 0.035) if is_light else _rgba("#000000", 0.22)
+    toast_bg = _rgba(elevated, 0.96)
+    toast_border = _rgba("#000000", 0.11) if is_light else _rgba("#ffffff", 0.13)
+    toast_shadow = _rgba("#000000", 0.12 if is_light else 0.34)
+    disabled_bg = _rgba("#000000", 0.05) if is_light else _rgba("#ffffff", 0.06)
+    disabled_ink = _rgba(fg_muted, 0.62)
 
     return f"""
 window.kanso-store {{
@@ -385,22 +521,22 @@ scrolledwindow > undershoot.right {{
     background-image: none;
     border-bottom: 1px solid {hairline};
     box-shadow: none;
-    padding: 8px 18px;
-    min-height: 60px;
+    padding: 6px 18px;
+    min-height: 52px;
 }}
 .brand-box {{
-    padding: 0 4px;
+    padding: 0 2px;
 }}
 .brand-mark {{
     color: {fg};
 }}
 .brand-title {{
-    font-size: 30px;
-    font-weight: 700;
+    font-size: 17px;
+    font-weight: 600;
     letter-spacing: -0.02em;
     color: {fg};
 }}
-/* Borderless typographic top navigation (no outer container rectangle) */
+/* Borderless typographic top navigation */
 .nav-pill-bar {{
     background: transparent;
     border: none;
@@ -413,12 +549,13 @@ button.nav-pill {{
     border-bottom: 2px solid transparent;
     box-shadow: none;
     border-radius: 0;
-    padding: 6px 10px 5px 10px;
+    padding: 8px 11px 6px 11px;
     min-height: 30px;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: 13.5px;
+    font-weight: 500;
     letter-spacing: -0.01em;
     color: {fg_muted};
+    transition: color 140ms ease, border-color 140ms ease;
 }}
 button.nav-pill:hover {{
     color: {fg};
@@ -426,16 +563,17 @@ button.nav-pill:hover {{
 button.nav-pill.nav-active {{
     background: transparent;
     color: {fg};
-    font-weight: 700;
+    font-weight: 600;
     border-bottom-color: {primary};
     box-shadow: none;
 }}
 .nav-badge {{
-    background-color: {primary};
-    color: {on_primary};
-    border-radius: 6px;
-    padding: 1px 6px;
-    font-size: 10.5px;
+    background-color: {soft_primary_bg};
+    color: {soft_primary_ink};
+    border: 1px solid {soft_primary_border};
+    border-radius: 5px;
+    padding: 0 5px;
+    font-size: 10px;
     font-weight: 700;
     min-width: 16px;
 }}
@@ -444,64 +582,70 @@ entry.store-search {{
     background-image: none;
     color: {fg};
     border: 1px solid {hairline};
-    border-radius: 9px;
-    min-height: 30px;
-    padding: 0 10px;
-    font-size: 12.5px;
+    border-radius: 8px;
+    min-height: 29px;
+    padding: 0 9px;
+    font-size: 12px;
     box-shadow: none;
+    transition: border-color 140ms ease, background-color 140ms ease;
 }}
 entry.store-search:focus-within {{
-    border-color: {_rgba(primary, 0.65)};
+    border-color: {_rgba(primary, 0.58)};
     background-color: {card_bg};
 }}
 .store-scroll-area {{
-    padding: 20px 28px 36px 28px;
+    padding: 20px 26px 36px 26px;
 }}
 .category-bar {{
-    margin-bottom: 18px;
+    margin-bottom: 20px;
 }}
 button.cat-pill {{
-    background-color: {pill_bg};
+    background-color: transparent;
     background-image: none;
     color: {fg_muted};
-    border: none;
+    border: 1px solid transparent;
     box-shadow: none;
-    border-radius: 9px;
-    padding: 5px 10px;
-    min-height: 28px;
-    font-size: 12.5px;
-    font-weight: 600;
+    border-radius: 7px;
+    padding: 4px 10px;
+    min-height: 26px;
+    font-size: 12px;
+    font-weight: 500;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }}
 button.cat-pill:hover {{
-    background-color: {pill_hover};
+    background-color: {pill_bg};
+    border-color: {pill_border};
     color: {fg};
 }}
 button.cat-pill.cat-active {{
-    background-color: {primary};
-    color: {on_primary};
+    background-color: {_rgba(fg, 0.13) if not is_light else _rgba(fg, 0.92)};
+    border-color: {_rgba(fg, 0.24) if not is_light else _rgba(fg, 0.92)};
+    color: {fg if not is_light else on_fg};
+    font-weight: 600;
 }}
 .section-heading {{
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    color: {fg};
-    margin-top: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: {fg_muted};
+    margin-top: 2px;
     margin-bottom: 10px;
+    padding-left: 2px;
 }}
 .section-spacer {{
-    margin-top: 22px;
+    margin-top: 24px;
 }}
 .model-subhead {{
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
-    color: {fg_muted};
-    letter-spacing: 0.02em;
+    color: {_rgba(fg_muted, 0.85)};
+    letter-spacing: 0.04em;
     margin-top: 2px;
     margin-bottom: 6px;
     padding-left: 2px;
 }}
 .model-sub-spacer {{
-    margin-top: 12px;
+    margin-top: 14px;
 }}
 flowbox.store-grid {{
     background: transparent;
@@ -512,72 +656,79 @@ flowbox.store-grid flowboxchild {{
     border: none;
     outline: none;
 }}
-/* Concentric outer cards: 16px radius, 16px padding -> inner controls 8px-10px */
+/* Architectural concentric cards: 12px radius, 14-16px padding -> inner controls 7px */
 .store-card {{
     background-color: {card_bg};
     border: 1px solid {card_border};
-    border-radius: 16px;
-    padding: 16px 18px;
+    border-radius: 12px;
+    padding: 14px 16px;
+    transition: background-color 150ms ease, border-color 150ms ease;
 }}
 .store-card:hover {{
     background-color: {card_hover};
+    border-color: {card_border_hover};
 }}
 .store-group-card {{
     background-color: {card_bg};
     border: 1px solid {card_border};
-    border-radius: 16px;
-    padding: 4px 0;
+    border-radius: 12px;
+    padding: 3px 0;
 }}
 .store-app-icon {{
-    border-radius: 10px;
+    border-radius: 8px;
 }}
 .item-title {{
-    font-size: 14.5px;
-    font-weight: 700;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     color: {fg};
 }}
 .item-summary {{
-    font-size: 12.5px;
+    font-size: 12px;
     color: {fg_muted};
 }}
 .store-trademark-notice {{
     font-size: 11px;
-    color: {_rgba(fg_muted, 0.72)};
+    color: {_rgba(fg_muted, 0.64)};
     margin-bottom: 4px;
 }}
 .aur-tag {{
     background-color: {aur_bg};
     color: {aur_ink};
-    border-radius: 6px;
-    padding: 1px 6px;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.03em;
+    border: 1px solid {aur_border};
+    border-radius: 4px;
+    padding: 0 5px;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
 }}
 .upstream-tag {{
     background-color: {soft_primary_bg};
     color: {soft_primary_ink};
-    border-radius: 6px;
-    padding: 1px 6px;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
+    border: 1px solid {soft_primary_border};
+    border-radius: 4px;
+    padding: 0 5px;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
 }}
 .kanso-tag {{
     background-color: {soft_primary_bg};
     color: {soft_primary_ink};
-    border-radius: 6px;
-    padding: 1px 6px;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
+    border: 1px solid {soft_primary_border};
+    border-radius: 4px;
+    padding: 0 5px;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
 }}
 .installed-tag {{
     background-color: {ok_bg};
     color: {ok_ink};
-    border-radius: 8px;
-    padding: 3px 9px;
-    font-size: 11.5px;
+    border: 1px solid {ok_border};
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 11px;
     font-weight: 600;
 }}
 .card-hairline {{
@@ -594,90 +745,123 @@ flowbox.store-grid flowboxchild {{
     padding-left: 12px;
 }}
 .slot-label {{
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 11.5px;
+    font-weight: 500;
     color: {fg_muted};
 }}
 button.btn-get {{
     background-color: {soft_primary_bg};
     background-image: none;
     color: {soft_primary_ink};
-    border: none;
+    border: 1px solid {soft_primary_border};
     box-shadow: none;
-    border-radius: 8px;
-    padding: 4px 13px;
-    min-width: 60px;
-    min-height: 28px;
-    font-size: 12.5px;
-    font-weight: 700;
+    border-radius: 7px;
+    padding: 3px 13px;
+    min-width: 58px;
+    min-height: 26px;
+    font-size: 12px;
+    font-weight: 600;
+    transition: background-color 140ms ease, border-color 140ms ease, opacity 120ms ease;
 }}
 button.btn-get:hover {{
     background-color: {soft_primary_hover};
+    border-color: {_rgba(primary, 0.44)};
+}}
+button.btn-get:active {{
+    opacity: 0.85;
 }}
 button.btn-primary {{
     background-color: {primary};
     background-image: none;
     color: {on_primary};
-    border: none;
+    border: 1px solid transparent;
     box-shadow: none;
-    border-radius: 10px;
-    padding: 6px 16px;
-    min-height: 34px;
-    font-size: 13px;
-    font-weight: 700;
+    border-radius: 8px;
+    padding: 5px 15px;
+    min-height: 32px;
+    font-size: 12.5px;
+    font-weight: 600;
+    transition: opacity 140ms ease, background-color 140ms ease;
 }}
 button.btn-primary:hover {{
-    opacity: 0.92;
+    opacity: 0.90;
+}}
+button.btn-primary:active {{
+    opacity: 0.82;
+}}
+button.btn-primary:disabled {{
+    background-color: {disabled_bg};
+    color: {disabled_ink};
+    border-color: {pill_border};
+    opacity: 1;
 }}
 button.btn-secondary {{
     background-color: {pill_bg};
     background-image: none;
     color: {fg};
-    border: none;
+    border: 1px solid {pill_border};
     box-shadow: none;
-    border-radius: 8px;
-    padding: 4px 12px;
-    min-height: 28px;
-    font-size: 12.5px;
-    font-weight: 600;
+    border-radius: 7px;
+    padding: 3px 11px;
+    min-height: 26px;
+    font-size: 12px;
+    font-weight: 500;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}}
+button.btn-secondary:hover {{
+    background-color: {pill_hover};
+    border-color: {card_border_hover};
+}}
+button.btn-secondary:disabled {{
+    color: {disabled_ink};
+    opacity: 0.7;
 }}
 button.btn-open {{
-    min-width: 60px;
+    min-width: 58px;
 }}
 button.btn-update {{
     background-color: {soft_primary_bg};
     background-image: none;
     color: {soft_primary_ink};
-    border: none;
+    border: 1px solid {soft_primary_border};
     box-shadow: none;
-    border-radius: 8px;
-    padding: 4px 10px;
-    min-height: 28px;
+    border-radius: 7px;
+    padding: 3px 11px;
+    min-width: 66px;
+    min-height: 26px;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
+    transition: background-color 140ms ease, border-color 140ms ease;
 }}
 button.btn-update:hover {{
     background-color: {soft_primary_hover};
+    border-color: {_rgba(primary, 0.44)};
 }}
-button.btn-secondary:hover {{
-    background-color: {pill_hover};
+button.btn-update:disabled {{
+    background-color: {disabled_bg};
+    color: {disabled_ink};
+    border-color: {pill_border};
 }}
 button.btn-icon-subtle,
 menubutton.btn-icon-subtle > button {{
     background: transparent;
     background-image: none;
     color: {fg_muted};
-    border: none;
+    border: 1px solid transparent;
     box-shadow: none;
-    border-radius: 8px;
-    min-width: 28px;
-    min-height: 28px;
-    padding: 0 6px;
+    border-radius: 7px;
+    min-width: 26px;
+    min-height: 26px;
+    padding: 0 5px;
+    transition: background-color 140ms ease, color 140ms ease;
 }}
 button.btn-icon-subtle:hover,
 menubutton.btn-icon-subtle > button:hover {{
     background-color: {pill_hover};
     color: {fg};
+}}
+button.btn-icon-subtle:disabled {{
+    opacity: 0.45;
 }}
 button.btn-danger-item {{
     color: {red};
@@ -686,8 +870,8 @@ button.btn-danger-item {{
     border: none;
     box-shadow: none;
     padding: 6px 10px;
-    border-radius: 8px;
-    font-size: 12.5px;
+    border-radius: 7px;
+    font-size: 12px;
     font-weight: 600;
 }}
 button.btn-danger-item:hover {{
@@ -700,31 +884,32 @@ button.btn-menu-item {{
     border: none;
     box-shadow: none;
     padding: 6px 10px;
-    border-radius: 8px;
-    font-size: 12.5px;
+    border-radius: 7px;
+    font-size: 12px;
 }}
 button.btn-menu-item:hover {{
     background-color: {pill_hover};
 }}
 .model-row {{
-    padding: 13px 18px;
+    padding: 12px 16px;
 }}
 .model-row.model-row-highlight {{
     background-color: {soft_primary_bg};
-    border-radius: 10px;
+    border-radius: 9px;
 }}
 .model-icon-circle {{
     background-color: {pill_bg};
-    color: {fg};
-    border-radius: 10px;
-    min-width: 36px;
-    min-height: 36px;
-    padding: 8px;
+    border: 1px solid {pill_border};
+    color: {fg_muted};
+    border-radius: 8px;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 7px;
 }}
 .row-sep {{
     background-color: {hairline};
     min-height: 1px;
-    margin: 0 18px;
+    margin: 0 16px;
 }}
 /* Sleek flat borderless 4px progress bar — zero Adwaita outline */
 progressbar.store-progress,
@@ -738,47 +923,59 @@ progressbar.store-progress progress {{
     border-radius: 4px;
 }}
 progressbar.store-progress trough {{
-    background-color: {pill_bg};
+    background-color: {pill_hover};
 }}
 progressbar.store-progress progress {{
     background-color: {primary};
 }}
+.progress-pct {{
+    font-family: monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: {fg_muted};
+}}
 .updates-hero-card {{
     background-color: {card_bg};
     border: 1px solid {card_border};
-    border-radius: 16px;
-    padding: 18px 20px;
+    border-radius: 12px;
+    padding: 16px 18px;
 }}
 .updates-hero-icon {{
-    background-color: {soft_primary_bg};
-    color: {soft_primary_ink};
-    border-radius: 10px;
-    padding: 9px;
+    background-color: {pill_bg};
+    border: 1px solid {pill_border};
+    color: {fg};
+    border-radius: 8px;
+    padding: 7px;
 }}
 .updates-hero-title {{
-    font-size: 17px;
-    font-weight: 700;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     color: {fg};
 }}
 .updates-sub {{
-    font-size: 12.5px;
+    font-size: 12px;
     color: {fg_muted};
 }}
 .progress-log {{
     font-family: monospace;
-    font-size: 11.5px;
+    font-size: 11px;
     color: {fg_muted};
+    background-color: {recessed_bg};
+    border: 1px solid {hairline};
+    border-radius: 7px;
+    padding: 7px 10px;
     margin-top: 2px;
 }}
 .interactive-banner {{
     background-color: {aur_bg};
-    border: 1px solid {_rgba(yellow, 0.34)};
-    border-radius: 10px;
-    padding: 10px 12px;
+    border: 1px solid {aur_border};
+    border-radius: 8px;
+    padding: 9px 12px;
     margin-top: 12px;
 }}
 .interactive-banner-text {{
-    font-size: 12.5px;
+    font-size: 12px;
     color: {fg};
 }}
 button.disclosure-btn {{
@@ -787,8 +984,8 @@ button.disclosure-btn {{
     border: none;
     box-shadow: none;
     color: {fg_muted};
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: 12px;
+    font-weight: 500;
     padding: 4px 2px;
 }}
 button.disclosure-btn:hover {{
@@ -798,10 +995,19 @@ button.disclosure-btn:hover {{
     margin-top: 8px;
 }}
 .pkg-row {{
-    padding: 6px 10px;
-    border-radius: 8px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    transition: background-color 120ms ease;
 }}
 .pkg-row:hover {{
+    background-color: {pill_bg};
+}}
+.upstream-row {{
+    padding: 9px 10px;
+    border-radius: 8px;
+    transition: background-color 120ms ease;
+}}
+.upstream-row:hover {{
     background-color: {pill_bg};
 }}
 .pkg-name {{
@@ -817,23 +1023,23 @@ button.disclosure-btn:hover {{
 .aur-card {{
     background-color: {card_bg};
     border: 1px solid {card_border};
-    border-radius: 16px;
-    padding: 18px 20px;
+    border-radius: 12px;
+    padding: 16px 18px;
 }}
 /* Calm, theme-matched bottom toast (adapts to dark & light modes cleanly) */
 .store-toast {{
     background-color: {toast_bg};
     color: {fg};
     border: 1px solid {toast_border};
-    border-radius: 10px;
-    padding: 8px 16px;
-    font-size: 12.5px;
-    font-weight: 600;
+    border-radius: 8px;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 500;
     box-shadow: 0 6px 20px {toast_shadow};
     margin-bottom: 18px;
 }}
 .empty-state {{
-    font-size: 13.5px;
+    font-size: 13px;
     color: {fg_muted};
     padding: 48px 0;
 }}
@@ -841,7 +1047,7 @@ popover contents {{
     background-color: {surface};
     color: {fg};
     border: 1px solid {card_border};
-    border-radius: 12px;
+    border-radius: 10px;
     padding: 4px;
 }}
 """
@@ -872,8 +1078,13 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         self._css_provider: Gtk.CssProvider | None = None
         self._theme_monitor: Gio.FileMonitor | None = None
         self._brand_icon: Gtk.Image | None = None
+        self._hero_icon: Gtk.Image | None = None
         self._executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="kanso-store")
         self._cancel_events: dict[str, threading.Event] = {}
+        self._active_updates: dict[str, dict[str, Any]] = {}
+        self._upstream_rows: dict[str, dict[str, Any]] = {}
+        self._upstream_ver_sg = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        self._upstream_action_sg = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         self._search_text = ""
         self._active_category = "all"
         self._aur_opt_in = False
@@ -977,6 +1188,10 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             paintable = _make_brand_paintable(self.palette["fg"])
             if paintable is not None:
                 self._brand_icon.set_from_paintable(paintable)
+        if self._hero_icon is not None:
+            paintable = _make_brand_paintable(self.palette["fg"])
+            if paintable is not None:
+                self._hero_icon.set_from_paintable(paintable)
 
     def _ui_icon(self, icon_name: str, size: int = 16) -> Gtk.Image:
         return _make_ui_icon(icon_name, self.palette["fg-muted"], size=size)
@@ -987,15 +1202,16 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         *,
         bar_width: int = 80,
         hexpand_bar: bool = False,
+        show_pct_label: bool = False,
         show_status_label: bool = False,
+        spinner_size: int = 14,
     ) -> dict[str, Any]:
-        """Compact spinner + flat 4px progress bar + cancel button for app/update operations."""
+        """Compact vector spinner + flat 4px progress bar + optional % + cancel button."""
         wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         wrap.set_visible(False)
 
-        row = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER)
-        spinner = Gtk.Spinner()
-        spinner.set_size_request(14, 14)
+        row = Gtk.Box(spacing=7, valign=Gtk.Align.CENTER)
+        spinner = _StoreSpinner(size=spinner_size, color_fn=lambda: self.palette["primary"])
         spinner.set_valign(Gtk.Align.CENTER)
 
         bar = Gtk.ProgressBar()
@@ -1007,8 +1223,16 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         else:
             bar.set_size_request(bar_width, -1)
 
+        pct_lbl: Gtk.Label | None = None
+        if show_pct_label:
+            pct_lbl = Gtk.Label(label="…", xalign=1)
+            pct_lbl.add_css_class("progress-pct")
+            pct_lbl.set_width_chars(4)
+            pct_lbl.set_max_width_chars(4)
+            pct_lbl.set_valign(Gtk.Align.CENTER)
+
         cancel_btn = Gtk.Button()
-        cancel_btn.set_child(self._ui_icon("cancel", size=14))
+        cancel_btn.set_child(self._ui_icon("cancel", size=13))
         cancel_btn.add_css_class("btn-icon-subtle")
         cancel_btn.set_can_focus(False)
         cancel_btn.set_tooltip_text("Cancel")
@@ -1016,6 +1240,8 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
 
         row.append(spinner)
         row.append(bar)
+        if pct_lbl is not None:
+            row.append(pct_lbl)
         row.append(cancel_btn)
         wrap.append(row)
 
@@ -1031,6 +1257,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             "box": wrap,
             "spinner": spinner,
             "bar": bar,
+            "pct_lbl": pct_lbl,
             "cancel_btn": cancel_btn,
             "status_lbl": status_lbl,
             "log_lines": [],
@@ -1052,10 +1279,14 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         prog["log_lines"] = [status_text] if status_text else []
         prog["bar"].set_fraction(0.0)
         prog["bar"].set_pulse_step(0.08)
+        if prog.get("pct_lbl") is not None:
+            prog["pct_lbl"].set_text("…")
+        prog["cancel_btn"].set_sensitive(True)
+        prog["cancel_btn"].set_tooltip_text("Cancel")
         if prog["status_lbl"] is not None:
             prog["status_lbl"].set_text(self._format_log_tail(prog["log_lines"]))
-        prog["spinner"].start()
         prog["box"].set_visible(True)
+        prog["spinner"].start()
 
         def _pulse() -> bool:
             if not prog["box"].get_visible() or prog["determinate"]:
@@ -1079,11 +1310,20 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
                 prog["log_lines"].append(cleaned)
                 prog["status_lbl"].set_text(self._format_log_tail(prog["log_lines"]))
         if fraction is not None and fraction > 0.0:
+            clamped = max(0.0, min(1.0, fraction))
             prog["determinate"] = True
             if prog["pulse_id"] is not None:
                 GLib.source_remove(prog["pulse_id"])
                 prog["pulse_id"] = None
-            prog["bar"].set_fraction(max(0.0, min(1.0, fraction)))
+            prog["bar"].set_fraction(clamped)
+            if prog.get("pct_lbl") is not None:
+                prog["pct_lbl"].set_text(f"{int(round(clamped * 100))}%")
+
+    def _mark_inline_progress_cancelling(self, prog: dict[str, Any]) -> None:
+        prog["cancel_btn"].set_sensitive(False)
+        prog["cancel_btn"].set_tooltip_text("Cancelling…")
+        if prog.get("pct_lbl") is not None:
+            prog["pct_lbl"].set_text("…")
 
     def _stop_inline_progress(self, prog: dict[str, Any], *, hide: bool = True) -> None:
         if prog["pulse_id"] is not None:
@@ -1093,6 +1333,10 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         prog["log_lines"] = []
         prog["spinner"].stop()
         prog["bar"].set_fraction(0.0)
+        if prog.get("pct_lbl") is not None:
+            prog["pct_lbl"].set_text("…")
+        prog["cancel_btn"].set_sensitive(True)
+        prog["cancel_btn"].set_tooltip_text("Cancel")
         if hide:
             prog["box"].set_visible(False)
 
@@ -1106,12 +1350,12 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
 
         header = Gtk.CenterBox()
         header.add_css_class("store-header")
-        header.set_shrink_center_last(True)
+        header.set_shrink_center_last(False)
 
-        # Left: Kanso K emblem + "Store"
-        brand_box = Gtk.Box(spacing=10, valign=Gtk.Align.CENTER)
+        # Left: compact Kanso K emblem + "Store"
+        brand_box = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER)
         brand_box.add_css_class("brand-box")
-        self._brand_icon = _make_brand_icon(38, color=self.palette["fg"])
+        self._brand_icon = _make_brand_icon(22, color=self.palette["fg"])
         brand_box.append(self._brand_icon)
         brand_lbl = Gtk.Label(label="Store")
         brand_lbl.add_css_class("brand-title")
@@ -1143,13 +1387,13 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         header.set_center_widget(nav_bar)
 
         # Right: Minimal search entry + native window controls
-        right_box = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
+        right_box = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER, halign=Gtk.Align.END)
         self.search_entry = Gtk.Entry()
         self.search_entry.add_css_class("store-search")
         self.search_entry.set_placeholder_text("Search…")
         self.search_entry.set_icon_from_icon_name(Gtk.EntryIconPosition.PRIMARY, "system-search-symbolic")
-        self.search_entry.set_width_chars(6)
-        self.search_entry.set_max_width_chars(16)
+        self.search_entry.set_width_chars(10)
+        self.search_entry.set_max_width_chars(18)
         self.search_entry.set_hexpand(False)
         self.search_entry.connect("changed", self._on_search_changed)
         search_key = Gtk.EventControllerKey()
@@ -1166,6 +1410,12 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         win_controls.set_valign(Gtk.Align.CENTER)
         right_box.append(win_controls)
         header.set_end_widget(right_box)
+
+        # Lock left/right header slots to equal horizontal width so center tabs never shift on Updates.
+        header_sg = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        header_sg.add_widget(brand_box)
+        header_sg.add_widget(right_box)
+        self._header_sg = header_sg
 
         header_handle = Gtk.WindowHandle()
         header_handle.set_child(header)
@@ -1229,7 +1479,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         scroll.set_vexpand(True)
         scroll.set_hexpand(True)
         scroll.set_can_focus(False)
-        scroll.set_child(inner)
+        scroll.set_child(_ClampContainer(inner, max_width=1200))
         viewport = scroll.get_child()
         if viewport is not None:
             viewport.set_can_focus(False)
@@ -2015,23 +2265,27 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         text_col.append(sub_lbl)
         row.append(text_col)
 
-        # Inline download progress (explicitly initialized at 0.0, bundled crisp cancel × icon)
-        prog_box = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER)
+        # Inline download progress (vector spinner + 0.0 bar + right-aligned % + cancel × icon)
+        prog_box = Gtk.Box(spacing=7, valign=Gtk.Align.CENTER)
         prog_box.set_visible(False)
+        spinner = _StoreSpinner(size=13, color_fn=lambda: self.palette["primary"])
+        spinner.set_valign(Gtk.Align.CENTER)
         progress = Gtk.ProgressBar()
         progress.add_css_class("store-progress")
         progress.set_fraction(0.0)
-        progress.set_size_request(84, -1)
+        progress.set_size_request(88, -1)
         progress.set_valign(Gtk.Align.CENTER)
-        pct_lbl = Gtk.Label(label="0%")
-        pct_lbl.add_css_class("item-summary")
+        pct_lbl = Gtk.Label(label="0%", xalign=1)
+        pct_lbl.add_css_class("progress-pct")
         pct_lbl.set_width_chars(4)
+        pct_lbl.set_max_width_chars(4)
         cancel_btn = Gtk.Button()
-        cancel_btn.set_child(self._ui_icon("cancel", size=14))
+        cancel_btn.set_child(self._ui_icon("cancel", size=13))
         cancel_btn.add_css_class("btn-icon-subtle")
         cancel_btn.set_can_focus(False)
         cancel_btn.set_tooltip_text("Cancel download")
         cancel_btn.connect("clicked", lambda _b, k=mid: self._cancel_download(k))
+        prog_box.append(spinner)
         prog_box.append(progress)
         prog_box.append(pct_lbl)
         prog_box.append(cancel_btn)
@@ -2072,6 +2326,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             "dl_btn": dl_btn,
             "installed_box": installed_box,
             "prog_box": prog_box,
+            "spinner": spinner,
             "progress": progress,
             "pct_lbl": pct_lbl,
             "cancel_btn": cancel_btn,
@@ -2093,8 +2348,9 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         official_card.add_css_class("updates-hero-card")
 
         hero_top = Gtk.Box(spacing=14, valign=Gtk.Align.CENTER)
-        hero_icon = _make_brand_icon(24, color=self.palette["fg"])
+        hero_icon = _make_brand_icon(20, color=self.palette["fg"])
         hero_icon.add_css_class("updates-hero-icon")
+        self._hero_icon = hero_icon
         hero_top.append(hero_icon)
 
         hero_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
@@ -2131,6 +2387,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         official_prog = self._make_inline_progress(
             lambda: self._cancel_download("official_pacman"),
             hexpand_bar=True,
+            show_pct_label=True,
             show_status_label=True,
         )
         official_prog["box"].set_margin_top(12)
@@ -2289,6 +2546,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         aur_prog = self._make_inline_progress(
             lambda: self._cancel_download("community_aur"),
             hexpand_bar=True,
+            show_pct_label=True,
             show_status_label=True,
         )
         aur_progress = aur_prog["bar"]
@@ -2468,8 +2726,16 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         ctrl = rec["slots"][slot_key]
         slot = ctrl["slot"]
         target_id = f"{harness_id}:{slot_key}"
+        if target_id in self._cancel_events:
+            return
         cancel_ev = threading.Event()
         self._cancel_events[target_id] = cancel_ev
+        self._active_updates[target_id] = {
+            "fraction": 0.0,
+            "status": "",
+            "cancelling": False,
+            "name": slot["name"],
+        }
         self._set_slot_busy(ctrl, True)
         if ctrl.get("is_upstream"):
             self.show_toast(f"Downloading {slot['name']} from official upstream…", persist=True)
@@ -2478,10 +2744,18 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
 
         def _on_progress(prog: DownloadProgress) -> None:
             if prog.phase == "downloading" and prog.total_bytes:
-                GLib.idle_add(lambda f=prog.fraction: (self._update_inline_progress(ctrl["prog"], fraction=f), False)[1])
+                frac = max(0.0, min(1.0, float(prog.fraction or 0.0)))
+                def _tick(f: float = frac) -> bool:
+                    state = self._active_updates.get(target_id)
+                    if state is not None:
+                        state["fraction"] = f
+                    self._update_inline_progress(ctrl["prog"], fraction=f)
+                    return False
+                GLib.idle_add(_tick)
 
         def _done(_res: Any) -> None:
             self._cancel_events.pop(target_id, None)
+            self._active_updates.pop(target_id, None)
             self._set_slot_busy(ctrl, False)
             self.show_toast(f"Installed {slot['name']}")
             self._refresh_catalog_states_async()
@@ -2490,6 +2764,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
 
         def _err(exc: Exception) -> None:
             self._cancel_events.pop(target_id, None)
+            self._active_updates.pop(target_id, None)
             self._set_slot_busy(ctrl, False)
             self._refresh_catalog_states_async()
             if isinstance(exc, DownloadCancelledError):
@@ -2508,6 +2783,25 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             _err,
         )
 
+    def _sync_upstream_row_state(self, target_id: str) -> None:
+        row_rec = self._upstream_rows.get(target_id)
+        if row_rec is None:
+            return
+        state = self._active_updates.get(target_id)
+        if state is None:
+            self._stop_inline_progress(row_rec["prog"], hide=True)
+            row_rec["upd_btn"].set_visible(True)
+            row_rec["upd_btn"].set_sensitive(True)
+            return
+        row_rec["upd_btn"].set_visible(False)
+        if not row_rec["prog"]["box"].get_visible():
+            self._start_inline_progress(row_rec["prog"])
+        frac = float(state.get("fraction") or 0.0)
+        if frac > 0.0:
+            self._update_inline_progress(row_rec["prog"], fraction=frac)
+        if state.get("cancelling"):
+            self._mark_inline_progress_cancelling(row_rec["prog"])
+
     def _update_harness_slot_async(
         self,
         harness_id: str,
@@ -2520,39 +2814,73 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         ctrl = rec["slots"][slot_key]
         slot = ctrl["slot"]
         target_id = f"{harness_id}:{slot_key}"
+        if target_id in self._cancel_events:
+            return
         cancel_ev = threading.Event()
         self._cancel_events[target_id] = cancel_ev
+        self._active_updates[target_id] = {
+            "fraction": 0.0,
+            "status": "Starting…",
+            "cancelling": False,
+            "name": slot["name"],
+        }
         self._set_slot_busy(ctrl, True)
-        if extra_btn is not None:
+        self._sync_upstream_row_state(target_id)
+        if extra_btn is not None and target_id not in self._upstream_rows:
             extra_btn.set_sensitive(False)
             extra_btn.set_label("Updating…")
         self.show_toast(f"Updating {slot['name']}…", persist=True)
 
         def _on_progress(prog: DownloadProgress) -> None:
-            pct = int(round(prog.fraction * 100))
             if prog.phase == "downloading" and prog.total_bytes:
-                def _tick(f: float = prog.fraction, p: int = pct) -> bool:
+                frac = max(0.0, min(1.0, float(prog.fraction or 0.0)))
+                def _tick(f: float = frac) -> bool:
+                    state = self._active_updates.get(target_id)
+                    if state is None:
+                        return False
+                    state["fraction"] = f
                     self._update_inline_progress(ctrl["prog"], fraction=f)
-                    if extra_btn is not None:
-                        extra_btn.set_label(f"{p}%")
+                    row_rec = self._upstream_rows.get(target_id)
+                    if row_rec is not None:
+                        self._update_inline_progress(row_rec["prog"], fraction=f)
+                    elif extra_btn is not None:
+                        extra_btn.set_label(f"{int(round(f * 100))}%")
                     return False
                 GLib.idle_add(_tick)
+            elif prog.phase == "preparing" and prog.filename:
+                msg = str(prog.filename)
+                def _prep(m: str = msg) -> bool:
+                    state = self._active_updates.get(target_id)
+                    if state is not None:
+                        state["status"] = m
+                        row_rec = self._upstream_rows.get(target_id)
+                        if row_rec is not None and not state.get("cancelling"):
+                            row_rec["prog"]["bar"].set_tooltip_text(m)
+                    return False
+                GLib.idle_add(_prep)
 
         def _done(res: Any) -> None:
             self._cancel_events.pop(target_id, None)
+            self._active_updates.pop(target_id, None)
             self._set_slot_busy(ctrl, False)
+            self._sync_upstream_row_state(target_id)
+            if extra_btn is not None and target_id not in self._upstream_rows:
+                extra_btn.set_sensitive(True)
+                extra_btn.set_label("Update")
             self._available_upstream_updates.pop(target_id, None)
             self.show_toast(res.message)
             self._refresh_catalog_states_async()
-            if ctrl.get("is_upstream"):
+            if ctrl.get("is_upstream") or slot.get("managed_runtime") == "openclaw":
                 self.check_upstream_updates_async()
             else:
                 self.check_official_updates_async()
 
         def _err(exc: Exception) -> None:
             self._cancel_events.pop(target_id, None)
+            self._active_updates.pop(target_id, None)
             self._set_slot_busy(ctrl, False)
-            if extra_btn is not None:
+            self._sync_upstream_row_state(target_id)
+            if extra_btn is not None and target_id not in self._upstream_rows:
                 extra_btn.set_sensitive(True)
                 extra_btn.set_label("Update")
             self._refresh_catalog_states_async()
@@ -2596,6 +2924,8 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
 
     def _install_app_async(self, item: dict[str, Any]) -> None:
         iid = item["id"]
+        if iid in self._cancel_events:
+            return
         rec = self.app_widgets[iid]
         is_aur = bool(item.get("is_aur") or item.get("opt_in_required") or item.get("update_channel") == "community_aur")
         cancel_ev = threading.Event()
@@ -2622,6 +2952,8 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
 
     def _update_app_async(self, item: dict[str, Any]) -> None:
         iid = item["id"]
+        if iid in self._cancel_events:
+            return
         rec = self.app_widgets[iid]
         is_aur = bool(item.get("is_aur") or item.get("opt_in_required") or item.get("update_channel") == "community_aur")
         pkg = item.get("resolved_package") or item.get("package", iid)
@@ -2679,9 +3011,35 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         ev = self._cancel_events.get(item_id)
         if ev is not None:
             ev.set()
+        state = self._active_updates.get(item_id)
+        if state is not None:
+            state["cancelling"] = True
+            self.show_toast(f"Cancelling {state['name']}…", persist=True)
+        # Immediately disable cancel button and reflect cancelling state on all active views.
+        if ":" in item_id:
+            hid, _, sk = item_id.partition(":")
+            hrec = self.harness_widgets.get(hid)
+            if hrec is not None and sk in hrec["slots"]:
+                self._mark_inline_progress_cancelling(hrec["slots"][sk]["prog"])
+            row_rec = self._upstream_rows.get(item_id)
+            if row_rec is not None:
+                self._mark_inline_progress_cancelling(row_rec["prog"])
+        elif item_id in self.app_widgets:
+            self._mark_inline_progress_cancelling(self.app_widgets[item_id]["prog"])
+        elif item_id in self.model_widgets:
+            mrec = self.model_widgets[item_id]
+            mrec["cancel_btn"].set_sensitive(False)
+            mrec["cancel_btn"].set_tooltip_text("Cancelling…")
+            mrec["pct_lbl"].set_text("…")
+        elif item_id == "official_pacman":
+            self._mark_inline_progress_cancelling(self.updates_widgets["official_prog"])
+        elif item_id == "community_aur":
+            self._mark_inline_progress_cancelling(self.updates_widgets["aur_prog"])
 
     def _start_model_download(self, item: dict[str, Any]) -> None:
         mid = item["id"]
+        if mid in self._cancel_events:
+            return
         rec = self.model_widgets[mid]
         cancel = threading.Event()
         self._cancel_events[mid] = cancel
@@ -2689,13 +3047,18 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         # Reset progress strictly to 0.0 BEFORE revealing prog_box (never call pulse -> zero 100% flash!)
         rec["progress"].set_fraction(0.0)
         rec["pct_lbl"].set_text("0%")
+        rec["cancel_btn"].set_sensitive(True)
+        rec["cancel_btn"].set_tooltip_text("Cancel download")
         rec["dl_btn"].set_visible(False)
         rec["installed_box"].set_visible(False)
         rec["prog_box"].set_visible(True)
+        rec["spinner"].start()
         self.show_toast(f"Downloading {rec['display_name']}…")
 
         def _on_progress(prog: DownloadProgress) -> None:
             def _ui() -> bool:
+                if mid not in self._cancel_events:
+                    return False
                 frac = max(0.0, min(1.0, float(prog.fraction or 0.0)))
                 rec["progress"].set_fraction(frac)
                 if prog.phase == "preparing" and prog.downloaded_bytes == 0:
@@ -2709,6 +3072,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
 
         def _done(_res: Any) -> None:
             self._cancel_events.pop(mid, None)
+            rec["spinner"].stop()
             rec["progress"].set_fraction(0.0)
             rec["prog_box"].set_visible(False)
             rec["row"].remove_css_class("model-row-highlight")
@@ -2717,6 +3081,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
 
         def _err(exc: Exception) -> None:
             self._cancel_events.pop(mid, None)
+            rec["spinner"].stop()
             rec["progress"].set_fraction(0.0)
             rec["prog_box"].set_visible(False)
             rec["dl_btn"].set_visible(True)
@@ -2937,26 +3302,66 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         self._update_updates_tab_badge()
         self._sync_card_update_badges()
 
+        # Stop pulsing timers and detach old widgets from SizeGroups before replacing rows.
+        for old_rec in self._upstream_rows.values():
+            self._stop_inline_progress(old_rec["prog"], hide=True)
+            self._upstream_ver_sg.remove_widget(old_rec["ver_lbl"])
+            self._upstream_action_sg.remove_widget(old_rec["action_slot"])
+        self._upstream_rows.clear()
         self._clear_box(w["upstream_list"])
         w["upstream_card"].set_visible(len(updates) > 0)
         for u in updates:
-            row = Gtk.Box(spacing=10, valign=Gtk.Align.CENTER)
-            row.add_css_class("pkg-row")
+            hid, sk = u.target_id.split(":", 1)
+            row = Gtk.Box(spacing=12, valign=Gtk.Align.CENTER)
+            row.add_css_class("upstream-row")
+
+            icon = _make_app_icon(hid, 24)
+            icon.set_valign(Gtk.Align.CENTER)
+            row.append(icon)
+
             name_lbl = Gtk.Label(label=u.name, xalign=0, hexpand=True)
             name_lbl.add_css_class("pkg-name")
+            name_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+            row.append(name_lbl)
+
             ver_lbl = Gtk.Label(label=f"{u.old_version} → {u.new_version}", xalign=1)
             ver_lbl.add_css_class("pkg-ver")
+            self._upstream_ver_sg.add_widget(ver_lbl)
+            row.append(ver_lbl)
+
+            action_slot = Gtk.Box(spacing=0, valign=Gtk.Align.CENTER, halign=Gtk.Align.END)
+            self._upstream_action_sg.add_widget(action_slot)
+
             upd_btn = Gtk.Button(label="Update")
             upd_btn.add_css_class("btn-update")
             upd_btn.set_can_focus(False)
-            hid, sk = u.target_id.split(":", 1)
+            upd_btn.set_halign(Gtk.Align.END)
             upd_btn.connect(
                 "clicked",
                 lambda _b, h=hid, s=sk, btn=upd_btn: self._update_harness_slot_async(h, s, extra_btn=btn),
             )
-            row.append(name_lbl)
-            row.append(ver_lbl)
-            row.append(upd_btn)
+
+            prog = self._make_inline_progress(
+                lambda tid=u.target_id: self._cancel_download(tid),
+                bar_width=88,
+                show_pct_label=True,
+                spinner_size=13,
+            )
+            prog["box"].set_halign(Gtk.Align.END)
+
+            action_slot.append(upd_btn)
+            action_slot.append(prog["box"])
+            row.append(action_slot)
+
+            self._upstream_rows[u.target_id] = {
+                "row": row,
+                "name_lbl": name_lbl,
+                "ver_lbl": ver_lbl,
+                "action_slot": action_slot,
+                "upd_btn": upd_btn,
+                "prog": prog,
+            }
+            self._sync_upstream_row_state(u.target_id)
             w["upstream_list"].append(row)
 
     def check_upstream_updates_async(self) -> None:

@@ -938,6 +938,76 @@ class TestManagedOpenClawStoreSlot(unittest.TestCase):
                     "https://example.invalid/openclaw.tgz", "sha512-" + ("A" * 88), dest
                 )
 
+    def test_registry_download_emits_progress_and_cancels_cleanly(self) -> None:
+        import base64
+
+        payload = b"x" * 1024
+        integrity = "sha512-" + base64.b64encode(hashlib.sha512(payload).digest()).decode("ascii")
+        with tempfile.TemporaryDirectory(prefix="kanso-openclaw-cancel-") as tmp:
+            root = Path(tmp)
+            dest = root / "openclaw.tgz"
+            backend = self._backend(root, opener=lambda url: _ChunkedResponse(payload, chunk_cap=128))
+            events: list[backend_mod.DownloadProgress] = []
+            cancel_ev = threading.Event()
+
+            def _on_prog(prog: backend_mod.DownloadProgress) -> None:
+                events.append(prog)
+                if len(events) >= 2:
+                    cancel_ev.set()
+
+            with self.assertRaises(backend_mod.DownloadCancelledError):
+                backend._openclaw_download_verified(
+                    "https://example.invalid/openclaw.tgz",
+                    integrity,
+                    dest,
+                    progress_cb=_on_prog,
+                    cancel_event=cancel_ev,
+                )
+            self.assertGreaterEqual(len(events), 2)
+            self.assertGreater(events[-1].fraction, 0.0)
+            self.assertEqual(events[-1].total_bytes, len(payload))
+            self.assertFalse(dest.exists(), "Cancelled OpenClaw download must clean up partial file")
+
+    def test_managed_openclaw_install_respects_cancel_and_reuses_archive(self) -> None:
+        import base64
+        import openclaw_install
+        import openclaw_runtime
+
+        payload = b"openclaw-fixture-tgz" * 32
+        integrity = "sha512-" + base64.b64encode(hashlib.sha512(payload).digest()).decode("ascii")
+        with tempfile.TemporaryDirectory(prefix="kanso-openclaw-reuse-") as tmp:
+            root = Path(tmp)
+            backend = self._backend(root, opener=lambda url: _ChunkedResponse(payload, chunk_cap=128))
+            latest = {
+                "version": "2026.12.99",
+                "tarball": "https://registry.npmjs.org/openclaw/-/openclaw-2026.12.99.tgz",
+                "integrity": integrity,
+            }
+            # Pre-set cancel event aborts immediately before touching installer.
+            pre_cancel = threading.Event()
+            pre_cancel.set()
+            with patch.object(openclaw_install, "install") as install_mock:
+                with self.assertRaises(backend_mod.DownloadCancelledError):
+                    backend.install("openclaw:desktop", cancel_event=pre_cancel)
+                install_mock.assert_not_called()
+
+            # Normal install downloads tarball once and passes archive_path + cancel_event through.
+            cancel_ev = threading.Event()
+            prog_events: list[backend_mod.DownloadProgress] = []
+            with (
+                patch.object(backend, "_openclaw_registry_latest", return_value=latest),
+                patch.object(openclaw_install, "install", return_value={"version": "2026.12.99", "result": "installed"}) as install_mock,
+                patch.object(openclaw_install, "write_user_pin"),
+                patch.object(openclaw_runtime, "ensure_user_service"),
+                patch.object(openclaw_runtime, "sync_config"),
+                patch.object(openclaw_runtime, "ensure_cautious_exec_policy"),
+            ):
+                res = backend.install("openclaw:desktop", progress_cb=prog_events.append, cancel_event=cancel_ev)
+            self.assertTrue(res.ok)
+            self.assertTrue(any(p.phase == "downloading" and p.total_bytes == len(payload) for p in prog_events))
+            self.assertIs(install_mock.call_args.kwargs["cancel_event"], cancel_ev)
+            self.assertIsNotNone(install_mock.call_args.kwargs.get("archive_path"))
+
 
 class TestKansoStoreHeadlessGtk4(unittest.TestCase):
     def test_palette_loading_concentric_css_undershoot_and_valid_gtk4_css(self) -> None:
@@ -967,10 +1037,12 @@ class TestKansoStoreHeadlessGtk4(unittest.TestCase):
 
             for pal in (kanso_store.SEA_GLASS_FALLBACK_PALETTE, light_palette):
                 css = kanso_store.build_store_css(pal)
-                # Verify concentric radii (zero 999px pill buttons), undershoot removal, and flat 4px progress.
+                # Verify concentric radii (zero 999px pill buttons), undershoot removal, flat 4px progress,
+                # and muted disabled primary button styling.
                 self.assertNotIn("999px", css)
                 self.assertIn("scrolledwindow > undershoot.top", css)
                 self.assertIn("min-height: 4px;", css)
+                self.assertIn("button.btn-primary:disabled", css)
 
                 provider = Gtk.CssProvider()
                 errors: list[str] = []
@@ -1042,13 +1114,15 @@ class TestKansoStoreHeadlessGtk4(unittest.TestCase):
                 auto_check_updates=False,
             )
             try:
-                # 1. Verify themed crossfade toast transition and fullscreen-safe in-content top bar.
+                # 1. Verify themed crossfade toast transition, fullscreen-safe top bar, and fixed center nav.
                 self.assertEqual(
                     win._toast_revealer.get_transition_type(),
                     Gtk.RevealerTransitionType.CROSSFADE,
                 )
                 self.assertIsNot(win.get_titlebar(), win._header_bar)
                 self.assertFalse(win.get_titlebar().get_visible())
+                self.assertIsNotNone(win._header_sg)
+                self.assertIsInstance(win.updates_widgets["official_prog"]["spinner"], kanso_store._StoreSpinner)
 
                 # 2. Verify all 3 focused views exist and legacy 'harnesses' alias routes to Apps->AI.
                 for view_id in ("apps", "models", "updates"):
@@ -1100,6 +1174,46 @@ class TestKansoStoreHeadlessGtk4(unittest.TestCase):
                 )
                 self.assertTrue(desk_slot["update_btn"].get_visible())
                 self.assertTrue(win.updates_widgets["upstream_card"].get_visible())
+                # Upstream updates in Updates tab keep aligned progress/cancel controls across re-renders.
+                sample_updates = [
+                    backend_mod.UpstreamUpdateEntry("antigravity:desktop", "Antigravity 2.0 Desktop", "2.33.0", "2.37.0"),
+                    backend_mod.UpstreamUpdateEntry("openclaw:desktop", "OpenClaw Desktop", "2026.11.6", "2026.12.10"),
+                ]
+                win.render_upstream_updates(sample_updates)
+                self.assertIn("openclaw:desktop", win._upstream_rows)
+                oc_ev = threading.Event()
+                win._cancel_events["openclaw:desktop"] = oc_ev
+                win._active_updates["openclaw:desktop"] = {
+                    "fraction": 0.42,
+                    "status": "Downloading…",
+                    "cancelling": False,
+                    "name": "OpenClaw Desktop",
+                }
+                win._sync_upstream_row_state("openclaw:desktop")
+                oc_row = win._upstream_rows["openclaw:desktop"]
+                self.assertFalse(oc_row["upd_btn"].get_visible())
+                self.assertTrue(oc_row["prog"]["box"].get_visible())
+                self.assertTrue(oc_row["prog"]["cancel_btn"].get_visible())
+                self.assertTrue(oc_row["prog"]["spinner"].is_spinning())
+                self.assertEqual(oc_row["prog"]["pct_lbl"].get_text(), "42%")
+                self.assertEqual(oc_row["prog"]["pct_lbl"].get_xalign(), 1.0)
+
+                # Re-rendering when another update finishes MUST preserve active progress & cancel button.
+                win.render_upstream_updates([sample_updates[1]])
+                oc_row_after = win._upstream_rows["openclaw:desktop"]
+                self.assertTrue(oc_row_after["prog"]["box"].get_visible())
+                self.assertEqual(oc_row_after["prog"]["pct_lbl"].get_text(), "42%")
+                self.assertTrue(oc_row_after["prog"]["spinner"].is_spinning())
+
+                # Clicking cancel immediately sets event, disables cancel button, and shows cancelling feedback.
+                win._cancel_download("openclaw:desktop")
+                self.assertTrue(oc_ev.is_set())
+                self.assertFalse(oc_row_after["prog"]["cancel_btn"].get_sensitive())
+                self.assertEqual(oc_row_after["prog"]["cancel_btn"].get_tooltip_text(), "Cancelling…")
+                self.assertEqual(oc_row_after["prog"]["pct_lbl"].get_text(), "…")
+
+                win._cancel_events.pop("openclaw:desktop", None)
+                win._active_updates.pop("openclaw:desktop", None)
                 win.render_upstream_updates([])
                 self.assertFalse(desk_slot["update_btn"].get_visible())
                 self.assertFalse(win.updates_widgets["upstream_card"].get_visible())
