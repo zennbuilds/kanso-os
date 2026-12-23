@@ -4,6 +4,8 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+- Fix Antigravity 2.43+ updates failing in Kanso Store after Google renamed the bundled executable inside `Antigravity-x64/` from `antigravity` to `antigravity-app`, updating installer detection, `Exec=` in `antigravity.desktop`, and `detect_paths` while remaining compatible with older archives.
+
 - Ship the unmodified, commit-pinned official LazyVim starter as the default Neovim config (downloaded and checksummed at package build time) instead of a personal one, keeping only the Kanso colorscheme integration (all desktop themes, including Catppuccin, now use the same generated Neovim colorscheme) and the no-C-compiler treesitter fallback. Removes the right-side explorer, C/C++ format-on-save, clangd extra, zenbones/golden/upstream Catppuccin plugin, and state-dir seeding. Existing `~/.config/nvim` files are untouched; dev checkouts using `stow nvim` now get only the overlay and need the starter underneath.
 - Fix Mochi's washed-out grey eye sparkle on light eyes by using clean solid black, and render Mochi in monochrome on Cloud themes (`cloud`, `cloud_ink`): white body with black face in light mode, black body with white face in dark mode.
 - Change the default theme for Try Kanso Live boots, fresh installs, `/etc/skel`, and the login greeter from Sea Glass (`sea_glass`) to Y2K Air (`y2k_air`, dark mode) while preserving existing user `preferences.json` choices.

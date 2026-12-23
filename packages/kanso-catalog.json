@@ -91,6 +91,7 @@
           "detect_desktop_ids": ["antigravity.desktop"],
           "detect_paths": [
             "~/.local/share/Antigravity-x64/antigravity",
+            "~/.local/share/Antigravity-x64/antigravity-app",
             "~/.local/bin/antigravity"
           ],
           "update_channel": "user_managed",

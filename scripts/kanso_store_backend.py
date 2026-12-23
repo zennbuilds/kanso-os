@@ -1959,13 +1959,20 @@ class KansoStoreBackend:
             safe_extract_tarball(archive_path, extract_root)
 
             # Locate extracted app root (Antigravity-x64/ or single top-level directory).
+            # Google renamed the executable from 'antigravity' to 'antigravity-app' in 2.43+.
             app_src = extract_root / "Antigravity-x64"
             if not app_src.is_dir():
                 subdirs = [p for p in extract_root.iterdir() if p.is_dir()]
                 app_src = subdirs[0] if len(subdirs) == 1 else extract_root
-            if not (app_src / "antigravity").is_file():
-                raise StoreError("Downloaded Antigravity archive is missing the 'antigravity' executable.")
-            os.chmod(app_src / "antigravity", 0o755)
+            exe_name = next(
+                (name for name in ("antigravity", "antigravity-app") if (app_src / name).is_file()),
+                None,
+            )
+            if exe_name is None:
+                raise StoreError(
+                    "Downloaded Antigravity archive is missing the 'antigravity' / 'antigravity-app' executable."
+                )
+            os.chmod(app_src / exe_name, 0o755)
             self._replace_dir_contents_atomic(app_src, install_dir)
 
         apps_dir = self.paths.home / ".local" / "share" / "applications"
@@ -1976,7 +1983,7 @@ class KansoStoreBackend:
             "Name=Antigravity 2.0\n"
             "Comment=Google Antigravity Launcher & Agent Manager\n"
             "GenericName=AI Agent Manager\n"
-            f'Exec="{install_dir / "antigravity"}" %F\n'
+            f'Exec="{install_dir / exe_name}" %F\n'
             "Icon=antigravity\n"
             "Type=Application\n"
             "Terminal=false\n"
@@ -1994,6 +2001,7 @@ class KansoStoreBackend:
             "upstream_installer": "antigravity_desktop",
             "version": version,
             "build_version": build_version,
+            "executable": exe_name,
             "url": tarball_url,
             "sha256": sha256,
             "verified": True,
