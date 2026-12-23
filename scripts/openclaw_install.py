@@ -361,6 +361,51 @@ def _install_from_archive(archive: Path, payload: Path, *, cancel_event=None) ->
         raise OpenClawError(f'OpenClaw package installation failed. {detail}')
 
 
+def _sweep_stale_stages(root: Path) -> list[str]:
+    """Remove orphaned ``.install-*`` staging directories left by a prior crash/SIGKILL.
+
+    Callers MUST hold ``install_lock(root)`` so no active installer is running.
+    """
+    removed: list[str] = []
+    if not root.is_dir() or root.is_symlink():
+        return removed
+    for entry in root.iterdir():
+        if not entry.name.startswith('.install-'):
+            continue
+        if entry.is_symlink():
+            continue
+        if entry.is_dir():
+            shutil.rmtree(entry, ignore_errors=True)
+            removed.append(entry.name)
+    return removed
+
+
+def _prune_superseded_versions(root: Path, keep_version: str, prev_files: dict) -> list[str]:
+    """Delete older OpenClaw version directories after the new version's receipt is committed."""
+    removed: list[str] = []
+    resolved_root = root.resolve()
+    old_versions = {
+        Path(name).parts[0]
+        for name in prev_files
+        if len(Path(name).parts) >= 2 and Path(name).parts[0] != keep_version
+    }
+    for version in sorted(old_versions):
+        if not _valid_version_dir(version):
+            continue
+        directory = root / version
+        if directory.is_symlink() or not directory.exists():
+            continue
+        try:
+            if not directory.resolve().is_relative_to(resolved_root):
+                continue
+            if directory.is_dir():
+                shutil.rmtree(directory)
+                removed.append(version)
+        except OSError:
+            continue
+    return removed
+
+
 def install(
     root: Path | None = None,
     progress=None,
@@ -381,6 +426,7 @@ def install(
     if cancel_event is not None and cancel_event.is_set():
         raise OpenClawCancelledError('OpenClaw installation cancelled.')
     with install_lock(root):
+        _sweep_stale_stages(root)
         if cancel_event is not None and cancel_event.is_set():
             raise OpenClawCancelledError('OpenClaw installation cancelled.')
         receipt = read_receipt(root)
@@ -391,7 +437,9 @@ def install(
                 and receipt.get('revision') == pin['revision']
                 and receipt.get('archive_sha256') == pin['archive']['sha256']
             ):
+                _prune_superseded_versions(root, pin['version'], receipt['files'])
                 return {'version': pin['version'], 'result': 'already-installed'}
+        prev_files = dict(receipt['files']) if receipt else {}
         destination = root / pin['version']
         reuse = bool(receipt and all(f"{pin['version']}/{rel}" in receipt['files'] for rel in OWNED_RELPATHS))
         if destination.exists() or destination.is_symlink():
@@ -456,14 +504,14 @@ def install(
                 )
             if cancel_event is not None and cancel_event.is_set():
                 raise OpenClawCancelledError('OpenClaw installation cancelled.')
-            files = dict(receipt['files']) if receipt else {}
             if reuse and any(
-                digest(payload / rel) != files[f"{pin['version']}/{rel}"] for rel in OWNED_RELPATHS
+                digest(payload / rel) != prev_files[f"{pin['version']}/{rel}"] for rel in OWNED_RELPATHS
             ):
                 raise OpenClawError(
                     'The selected release differs from the retained owned version. Preserve the receipt and files before choosing a different version.'
                 )
-            files.update({f"{pin['version']}/{rel}": digest(payload / rel) for rel in OWNED_RELPATHS})
+            # Keep only the active version in receipt.json and prune superseded version dirs.
+            new_files = {f"{pin['version']}/{rel}": digest(payload / rel) for rel in OWNED_RELPATHS}
             if not reuse:
                 payload.rename(destination)
             write_json(
@@ -476,9 +524,10 @@ def install(
                     'source': pin['source'],
                     'license': pin['license'],
                     'archive_sha256': pin['archive']['sha256'],
-                    'files': files,
+                    'files': new_files,
                 },
             )
+            _prune_superseded_versions(root, pin['version'], prev_files)
         return {'version': pin['version'], 'result': 'restored' if reuse else 'installed'}
 
 

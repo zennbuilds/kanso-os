@@ -721,6 +721,86 @@ class KansoStoreBackend:
     # Environment detection
     # ------------------------------------------------------------------
 
+    def cleanup_stale_downloads(self, *, max_age_seconds: float = 3600.0) -> int:
+        """Sweep orphaned partial download files and staging dirs left after crashes or SIGKILL.
+
+        Only removes entries strictly older than ``max_age_seconds`` (or unlocked OpenClaw
+        ``.install-*`` staging dirs when ``install.lock`` is uncontended), never follows
+        symlinks, and returns the count of removed items.
+        """
+        import fcntl
+
+        removed = 0
+        cutoff = time.time() - max(0.0, float(max_age_seconds))
+
+        def _is_stale(path: Path) -> bool:
+            try:
+                return path.stat().st_mtime <= cutoff
+            except OSError:
+                return False
+
+        # 1. OpenClaw .install-* dirs (only when exclusive lock is uncontended).
+        openclaw_root = self.paths.home / ".local" / "share" / "kanso" / "openclaw"
+        if openclaw_root.is_dir() and not openclaw_root.is_symlink():
+            lock_path = openclaw_root / "install.lock"
+            if not lock_path.is_symlink():
+                try:
+                    with lock_path.open("a") as lock_fh:
+                        try:
+                            fcntl.flock(lock_fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        except BlockingIOError:
+                            pass
+                        else:
+                            for entry in openclaw_root.iterdir():
+                                if entry.name.startswith(".install-") and not entry.is_symlink() and entry.is_dir():
+                                    shutil.rmtree(entry, ignore_errors=True)
+                                    removed += 1
+                except OSError:
+                    pass
+
+        # 2. Stale .kanso-dl-*.part files under ~/.local/share/kanso/.
+        kanso_share = self.paths.home / ".local" / "share" / "kanso"
+        if kanso_share.is_dir() and not kanso_share.is_symlink():
+            for part in kanso_share.rglob(".kanso-dl-*.part"):
+                if part.is_symlink() or not part.is_file():
+                    continue
+                if _is_stale(part):
+                    try:
+                        part.unlink(missing_ok=True)
+                        removed += 1
+                    except OSError:
+                        continue
+
+        # 3. Stale Whisper blobs/*.incomplete files.
+        if self.paths.speech_models_dir.is_dir() and not self.paths.speech_models_dir.is_symlink():
+            for part in self.paths.speech_models_dir.rglob("*.incomplete"):
+                if part.is_symlink() or not part.is_file():
+                    continue
+                if part.parent.name == "blobs" and _is_stale(part):
+                    try:
+                        part.unlink(missing_ok=True)
+                        removed += 1
+                    except OSError:
+                        continue
+
+        # 4. Stale atomic-swap staging/backup dirs for direct upstream desktop apps.
+        share_root = self.paths.home / ".local" / "share"
+        if share_root.is_dir() and not share_root.is_symlink():
+            prefixes = (
+                ".Antigravity-x64.staging-",
+                ".Antigravity-x64.backup-",
+                ".chatgpt.staging-",
+                ".chatgpt.backup-",
+            )
+            for entry in share_root.iterdir():
+                if not entry.name.startswith(prefixes) or entry.is_symlink() or not entry.is_dir():
+                    continue
+                if _is_stale(entry):
+                    shutil.rmtree(entry, ignore_errors=True)
+                    removed += 1
+
+        return removed
+
     def detected_gpu_vendor(self) -> str:
         return detect_gpu_vendor(self._sysfs_pci_root)
 
@@ -1244,6 +1324,12 @@ class KansoStoreBackend:
             start_new_session=True,
         )
 
+        def _clean_incomplete() -> None:
+            if blobs_dir.is_dir():
+                for part in blobs_dir.glob("*.incomplete"):
+                    if not part.is_symlink():
+                        part.unlink(missing_ok=True)
+
         last_bytes = -1
         try:
             while proc.poll() is None:
@@ -1253,9 +1339,7 @@ class KansoStoreBackend:
                         proc.wait(timeout=3)
                     except subprocess.TimeoutExpired:
                         proc.kill()
-                    if blobs_dir.is_dir():
-                        for part in blobs_dir.glob("*.incomplete"):
-                            part.unlink(missing_ok=True)
+                    _clean_incomplete()
                     raise DownloadCancelledError(f"Download cancelled for {entry['name']}.")
 
                 current_bytes = directory_size_bytes(blobs_dir) if blobs_dir.is_dir() else 0
@@ -1280,6 +1364,7 @@ class KansoStoreBackend:
             stdout, stderr = proc.communicate()
 
         if proc.returncode != 0 or not speech_to_text.is_model_installed(speech_id, home=self.paths.home):
+            _clean_incomplete()
             detail = (stderr or stdout or "").strip()[:300]
             raise StoreError(detail or f"Could not download {entry['name']}.")
 
@@ -1595,17 +1680,25 @@ class KansoStoreBackend:
         progress_cb: Callable[[DownloadProgress], None] | None = None,
         cancel_event: threading.Event | None = None,
     ) -> ActionResult:
+        if cancel_event is not None and cancel_event.is_set():
+            raise DownloadCancelledError(f"Download cancelled for {entry['name']}.")
         install_dir = _expand_user_path(entry["install_path"], self.paths.home)
         self.paths.runtimes_dir.mkdir(parents=True, exist_ok=True)
         _ensure_contained_path(install_dir, self.paths.runtimes_dir, "runtimes directory")
+        had_receipt = (install_dir / "receipt.json").is_file()
+        existed_before = install_dir.exists()
         install_dir.mkdir(parents=True, exist_ok=True)
 
         target_id = entry["target_id"]
         provider_id = entry.get("provider_id", "")
         spec = HARNESS_CLI_SPECS.get(provider_id)
         if not spec:
+            if not existed_before and not had_receipt:
+                shutil.rmtree(install_dir, ignore_errors=True)
             raise StoreError(f"No user-runtime installer recipe defined for {target_id!r}.")
         if not self._which("npm"):
+            if not existed_before and not had_receipt:
+                shutil.rmtree(install_dir, ignore_errors=True)
             raise StoreError("Node.js (npm) is required to install user-space CLI runtimes into ~/.local/share/kanso/runtimes/.")
 
         argv = [
@@ -1617,9 +1710,19 @@ class KansoStoreBackend:
             str(install_dir),
             spec["npm_package"],
         ]
-        proc = self._runner(argv, timeout=300)
-        if proc.returncode != 0:
-            raise StoreError((proc.stderr or proc.stdout or f"npm install failed ({proc.returncode})").strip())
+        try:
+            if cancel_event is not None and self._runner is _default_runner:
+                proc = self._run_streaming_command(argv, cancel_event=cancel_event, timeout=300)
+            else:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise DownloadCancelledError(f"Download cancelled for {entry['name']}.")
+                proc = self._runner(argv, timeout=300)
+            if proc.returncode != 0:
+                raise StoreError((proc.stderr or proc.stdout or f"npm install failed ({proc.returncode})").strip())
+        except BaseException:
+            if not had_receipt and install_dir.is_dir() and not install_dir.is_symlink():
+                shutil.rmtree(install_dir, ignore_errors=True)
+            raise
 
         cmd_name = entry.get("command") or spec["command"]
         bin_target = install_dir / "node_modules" / ".bin" / cmd_name
