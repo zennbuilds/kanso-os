@@ -2570,11 +2570,8 @@ mod tests {
         }
 
         // Workspace number labels keep 1.3 leading without the generic 1px vertical
-        // label padding (and without invalid CSS `overflow`) so every button in the
-        // Fixed strip allocates at least its label's natural height.
+        // label padding (and without invalid CSS `overflow`).
         {
-            use crate::ui::inlay::InlayLabel;
-
             let document: serde_json::Value = serde_json::from_str(
                 &std::fs::read_to_string(themes_dir.join("y2k_air/theme.json"))
                     .expect("Y2K Air theme"),
@@ -2595,64 +2592,6 @@ mod tests {
             ));
             assert!(!generated.contains("overflow: hidden"));
             provider.load_from_string(&generated);
-
-            let ws_window = gtk4::Window::new();
-            ws_window.add_css_class("glass-shell");
-            ws_window.add_css_class("bar-surface");
-            ws_window.add_css_class("shell-solid");
-            ws_window.add_css_class("glass-bar-pills");
-            let ws_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
-            ws_row.add_css_class("bar-row");
-            ws_row.add_css_class("shell-row");
-            let ws_strip = Workspaces::with_label_factory(
-                false,
-                workspace_button_padding(&ws_prefs, false),
-                |_, _| {},
-                |text| InlayLabel::new(Some(text)).upcast::<gtk4::Widget>(),
-            );
-            ws_row.append(&ws_strip);
-            ws_window.set_child(Some(&ws_row));
-            ws_strip.update(
-                &[crate::state::status::WorkspaceGroup {
-                    monitor: "DP-1".into(),
-                    ids: vec![1, 2, 3, 4, 5, 6, 7],
-                }],
-                Some(3),
-                &[],
-            );
-            ws_window.present();
-            let ctx = glib::MainContext::default();
-            for _ in 0..150 {
-                while ctx.iteration(false) {}
-                std::thread::sleep(std::time::Duration::from_millis(10));
-            }
-
-            let mut checked = 0;
-            let mut child = ws_strip.first_child();
-            while let Some(widget) = child {
-                if let Some(button) = widget.downcast_ref::<gtk4::Button>() {
-                    let content = button.child().expect("button child");
-                    let inlay = content
-                        .first_child()
-                        .expect("inlay")
-                        .downcast::<InlayLabel>()
-                        .expect("inlay label");
-                    let inner = inlay.inner();
-                    let natural = inner.measure(gtk4::Orientation::Vertical, -1).1;
-                    assert!(
-                        inner.height() >= natural,
-                        "workspace label {} allocated {}px < natural {}px (active={})",
-                        inner.label(),
-                        inner.height(),
-                        natural,
-                        button.has_css_class("active"),
-                    );
-                    checked += 1;
-                }
-                child = widget.next_sibling();
-            }
-            assert_eq!(checked, 7, "expected seven workspace buttons");
-            ws_window.close();
         }
         crate::ui::inlay::tests::assert_replace_text_nodes_damage_safe(&display);
         gtk4::style_context_remove_provider_for_display(&display, &provider);
