@@ -163,6 +163,8 @@ pub struct NotificationItem {
     pub actions: Vec<(String, String)>,
     pub timeout: i32,
     pub urgent: bool,
+    pub progress: Option<u8>,
+    pub resident: bool,
     pub created_at_ms: u64,
     #[serde(skip)]
     pub sender: Option<String>,
@@ -234,8 +236,41 @@ impl NotificationStore {
         expire_timeout: i32,
         sender: Option<&str>,
     ) -> AddResult {
+        self.add_with_hints(
+            app,
+            replaces_id,
+            icon,
+            summary,
+            body,
+            actions,
+            urgency,
+            expire_timeout,
+            sender,
+            None,
+            false,
+        )
+    }
+
+    /// Inserts or replaces a notification with optional freedesktop `value` (0–100) and `resident` hints.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_with_hints(
+        &mut self,
+        app: &str,
+        replaces_id: u32,
+        icon: &str,
+        summary: &str,
+        body: &str,
+        actions: &[String],
+        urgency: u8,
+        expire_timeout: i32,
+        sender: Option<&str>,
+        progress: Option<u8>,
+        resident: bool,
+    ) -> AddResult {
         let urgent = urgency == 2;
-        let timeout = if expire_timeout == 0 {
+        let timeout = if resident {
+            0
+        } else if expire_timeout == 0 {
             0
         } else if expire_timeout < 0 {
             if urgent { 0 } else { self.duration as i32 }
@@ -274,6 +309,8 @@ impl NotificationStore {
             actions: parsed_actions,
             timeout,
             urgent,
+            progress: progress.map(|v| v.min(100)),
+            resident,
             created_at_ms,
             sender: sender.map(str::to_owned),
         };
@@ -524,17 +561,22 @@ impl NotificationServer {
     }
 
     fn complete_action(&self, id: u32, action_key: Option<&str>) {
-        let (was_active, conn) = {
+        let (was_active, kept_resident, conn) = {
             let mut st = self.inner.borrow_mut();
-            cancel_timer(&mut st, id);
-            (st.store.close(id).is_some(), st.conn.clone())
+            let is_resident = st.store.active.get(&id).is_some_and(|item| item.resident);
+            if is_resident && action_key.is_some() {
+                (false, true, st.conn.clone())
+            } else {
+                cancel_timer(&mut st, id);
+                (st.store.close(id).is_some(), false, st.conn.clone())
+            }
         };
         if let Some(key) = action_key {
             let _ = conn.emit_signal(
                 None, NOTIF_OBJ_PATH, NOTIF_BUS_NAME, "ActionInvoked", Some(&(id, key).to_variant()),
             );
         }
-        if was_active {
+        if !kept_resident && was_active {
             let _ = conn.emit_signal(
                 None, NOTIF_OBJ_PATH, NOTIF_BUS_NAME, "NotificationClosed",
                 Some(&(id, REASON_DISMISSED).to_variant()),
@@ -545,10 +587,13 @@ impl NotificationServer {
         }
     }
 
-    /// Dismisses a notification from both active popups and history.
+    /// Dismisses a notification from both active popups and history (ongoing resident items remain until closed by their sender).
     pub fn dismiss(&self, id: u32) {
         let (was_active, conn) = {
             let mut st = self.inner.borrow_mut();
+            if st.store.active.get(&id).is_some_and(|item| item.resident) {
+                return;
+            }
             cancel_timer(&mut st, id);
             let (active, _) = st.store.dismiss(id);
             (active.is_some(), st.conn.clone())
@@ -679,6 +724,38 @@ fn parse_urgency(hints: &HashMap<String, glib::Variant>) -> u8 {
     1
 }
 
+fn parse_progress(hints: &HashMap<String, glib::Variant>) -> Option<u8> {
+    let val = hints.get("value")?;
+    if let Some(v) = val.get::<i32>() {
+        return Some(v.clamp(0, 100) as u8);
+    }
+    if let Some(v) = val.get::<u32>() {
+        return Some(v.min(100) as u8);
+    }
+    if let Some(v) = val.get::<i64>() {
+        return Some(v.clamp(0, 100) as u8);
+    }
+    if let Some(v) = val.get::<u64>() {
+        return Some(v.min(100) as u8);
+    }
+    if let Some(v) = val.get::<u8>() {
+        return Some(v.min(100));
+    }
+    if let Some(v) = val.get::<f64>() {
+        if v.is_finite() {
+            return Some(v.round().clamp(0.0, 100.0) as u8);
+        }
+    }
+    None
+}
+
+fn parse_resident(hints: &HashMap<String, glib::Variant>) -> bool {
+    hints
+        .get("resident")
+        .and_then(|val| val.get::<bool>())
+        .unwrap_or(false)
+}
+
 fn sender_window(clients: &[HyprClient], pid: i32) -> Option<&HyprClient> {
     clients.iter()
         .filter(|client| client.pid == pid && client.mapped && !client.hidden)
@@ -712,7 +789,13 @@ fn handle_notif_method(
 ) {
     match method {
         "GetCapabilities" => {
-            let caps = vec!["body".to_string(), "actions".to_string()];
+            let caps = vec![
+                "body".to_string(),
+                "actions".to_string(),
+                "x-canonical-private-synchronous".to_string(),
+                "value".to_string(),
+                "resident".to_string(),
+            ];
             invocation.return_value(Some(&(caps,).to_variant()));
         }
         "GetServerInformation" => {
@@ -736,11 +819,13 @@ fn handle_notif_method(
                 .unwrap_or_default();
             let expire_timeout = params.child_value(7).get::<i32>().unwrap_or(-1);
             let urgency = parse_urgency(&hints);
+            let progress = parse_progress(&hints);
+            let resident = parse_resident(&hints);
             let sender = invocation.sender();
 
             let (item, dnd, evicted_ids, conn) = {
                 let mut st = inner.borrow_mut();
-                let res = st.store.add(
+                let res = st.store.add_with_hints(
                     &app,
                     replaces_id,
                     &icon,
@@ -750,6 +835,8 @@ fn handle_notif_method(
                     urgency,
                     expire_timeout,
                     sender.as_deref(),
+                    progress,
+                    resident,
                 );
                 let mut evicted_ids = Vec::with_capacity(res.evicted_active.len());
                 for old in res.evicted_active {
@@ -845,16 +932,23 @@ fn handle_notif_method(
 }
 
 fn clear_active_and_history(inner: &Rc<RefCell<ServerInner>>) {
-    let (closed_ids, conn) = {
+    let (closed_ids, has_resident, conn) = {
         let mut st = inner.borrow_mut();
-        let mut ids: Vec<u32> = st.store.active.keys().copied().collect();
+        let mut ids: Vec<u32> = st
+            .store
+            .active
+            .iter()
+            .filter(|(_, item)| !item.resident)
+            .map(|(id, _)| *id)
+            .collect();
         ids.sort_unstable();
         for &id in &ids {
             cancel_timer(&mut st, id);
             st.store.close(id);
         }
         st.store.clear_history();
-        (ids, st.conn.clone())
+        let has_resident = st.store.active.values().any(|item| item.resident);
+        (ids, has_resident, st.conn.clone())
     };
     for id in closed_ids {
         let _ = conn.emit_signal(
@@ -868,7 +962,9 @@ fn clear_active_and_history(inner: &Rc<RefCell<ServerInner>>) {
             cb(id, REASON_DISMISSED);
         }
     }
-    if let Some(cb) = &inner.borrow().callbacks.on_clear {
+    if !has_resident
+        && let Some(cb) = &inner.borrow().callbacks.on_clear
+    {
         cb();
     }
 }
@@ -1100,5 +1196,40 @@ mod tests {
         assert_eq!(cleared, 2);
         assert!(store.active.is_empty());
         assert!(store.history.is_empty());
+    }
+
+    #[test]
+    fn progress_and_resident_hints_clamp_and_stay_sticky() {
+        let mut hints = HashMap::new();
+        hints.insert("value".to_string(), 142i32.to_variant());
+        hints.insert("resident".to_string(), true.to_variant());
+        assert_eq!(parse_progress(&hints), Some(100));
+        assert!(parse_resident(&hints));
+
+        hints.insert("value".to_string(), (-12i32).to_variant());
+        assert_eq!(parse_progress(&hints), Some(0));
+
+        hints.insert("value".to_string(), 42u32.to_variant());
+        assert_eq!(parse_progress(&hints), Some(42));
+
+        let mut store = NotificationStore::new(4500);
+        let res = store.add_with_hints(
+            "Kanso Store",
+            0,
+            "org.kanso_os.Store",
+            "Updating OpenClaw",
+            "Downloading…",
+            &["cancel".into(), "Cancel".into()],
+            1,
+            5000,
+            None,
+            Some(42),
+            true,
+        );
+        assert_eq!(res.item.progress, Some(42));
+        assert!(res.item.resident);
+        assert_eq!(res.item.timeout, 0, "Resident notifications must never auto-expire");
+        assert_eq!(store.clear_history(), 0);
+        assert!(store.active.contains_key(&res.item.id));
     }
 }

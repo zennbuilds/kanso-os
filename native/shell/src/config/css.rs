@@ -954,6 +954,29 @@ pub fn dot_shell_css(
 .glass-shell .notification-card button:hover label {{
     color: {active_fg};
 }}
+.glass-shell progressbar.notification-progress,
+.glass-shell progressbar.notification-progress trough,
+.glass-shell progressbar.notification-progress progress {{
+    border: none;
+    outline: none;
+    box-shadow: none;
+    background-image: none;
+    min-height: 4px;
+    border-radius: 4px;
+}}
+.glass-shell progressbar.notification-progress trough {{
+    background-color: alpha({fg}, .12);
+}}
+.glass-shell progressbar.notification-progress progress {{
+    background-color: {primary};
+}}
+.glass-shell .notification-progress-pct {{
+    font-family: monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: {fg_muted};
+    font-variant-numeric: tabular-nums;
+}}
 .glass-shell entry, .glass-shell passwordentry {{
     background-color: {elevated};
     background-image: none;

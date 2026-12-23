@@ -1082,6 +1082,12 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         self._executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="kanso-store")
         self._cancel_events: dict[str, threading.Event] = {}
         self._active_updates: dict[str, dict[str, Any]] = {}
+        self._background_mode = False
+        self._bg_notif_ids: dict[str, int] = {}
+        self._bg_notif_last_push: dict[str, float] = {}
+        self._bg_notif_targets_by_id: dict[int, str] = {}
+        self._dbus_conn: Gio.DBusConnection | None = None
+        self._dbus_action_sub_id: int = 0
         self._upstream_rows: dict[str, dict[str, Any]] = {}
         self._upstream_ver_sg = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         self._upstream_action_sg = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
@@ -1142,7 +1148,190 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
 
         self.connect("close-request", self._on_close_request)
 
-    def _on_close_request(self, *_args: Any) -> bool:
+    def _ensure_dbus_notifier(self) -> Gio.DBusConnection | None:
+        if self._dbus_conn is not None:
+            return self._dbus_conn
+        try:
+            conn = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        except Exception:
+            return None
+        self._dbus_conn = conn
+        try:
+            self._dbus_action_sub_id = conn.signal_subscribe(
+                "org.freedesktop.Notifications",
+                "org.freedesktop.Notifications",
+                "ActionInvoked",
+                "/org/freedesktop/Notifications",
+                None,
+                Gio.DBusSignalFlags.NONE,
+                self._on_notif_action_invoked,
+            )
+        except Exception:
+            self._dbus_action_sub_id = 0
+        return conn
+
+    def _on_notif_action_invoked(
+        self,
+        _conn: Gio.DBusConnection,
+        _sender: str | None,
+        _path: str,
+        _iface: str,
+        _signal: str,
+        params: GLib.Variant,
+    ) -> None:
+        try:
+            notif_id, action_key = params.unpack()
+        except Exception:
+            return
+        if action_key != "cancel":
+            return
+        target_id = self._bg_notif_targets_by_id.get(int(notif_id))
+        if target_id:
+            self._cancel_download(target_id)
+
+    def _send_desktop_notification(
+        self,
+        *,
+        summary: str,
+        body: str,
+        replaces_id: int = 0,
+        progress: int | None = None,
+        resident: bool = False,
+        actions: list[str] | None = None,
+        expire_timeout: int = -1,
+    ) -> int:
+        conn = self._ensure_dbus_notifier()
+        if conn is None:
+            return replaces_id
+        hints: dict[str, GLib.Variant] = {
+            "urgency": GLib.Variant("y", 1),
+        }
+        if progress is not None:
+            hints["value"] = GLib.Variant("i", max(0, min(100, int(progress))))
+        if resident:
+            hints["resident"] = GLib.Variant("b", True)
+        try:
+            result = conn.call_sync(
+                "org.freedesktop.Notifications",
+                "/org/freedesktop/Notifications",
+                "org.freedesktop.Notifications",
+                "Notify",
+                GLib.Variant(
+                    "(susssasa{sv}i)",
+                    (
+                        APP_TITLE,
+                        int(replaces_id),
+                        APP_ID,
+                        summary,
+                        body,
+                        list(actions or ()),
+                        hints,
+                        0 if resident else int(expire_timeout),
+                    ),
+                ),
+                GLib.VariantType("(u)"),
+                Gio.DBusCallFlags.NONE,
+                1500,
+                None,
+            )
+            return int(result.unpack()[0])
+        except Exception:
+            return replaces_id
+
+    def _close_desktop_notification(self, notif_id: int) -> None:
+        if notif_id <= 0:
+            return
+        self._bg_notif_targets_by_id.pop(notif_id, None)
+        conn = self._dbus_conn
+        if conn is None:
+            return
+        try:
+            conn.call_sync(
+                "org.freedesktop.Notifications",
+                "/org/freedesktop/Notifications",
+                "org.freedesktop.Notifications",
+                "CloseNotification",
+                GLib.Variant("(u)", (int(notif_id),)),
+                None,
+                Gio.DBusCallFlags.NONE,
+                1000,
+                None,
+            )
+        except Exception:
+            pass
+
+    def _push_bg_progress_notification(self, target_id: str, *, force: bool = False) -> None:
+        if not self._background_mode:
+            return
+        state = self._active_updates.get(target_id)
+        if state is None:
+            return
+        now = time.monotonic()
+        if not force and (now - self._bg_notif_last_push.get(target_id, 0.0)) < 0.25:
+            return
+        self._bg_notif_last_push[target_id] = now
+        pct = int(round(max(0.0, min(1.0, float(state.get("fraction") or 0.0))) * 100))
+        name = str(state.get("name") or target_id)
+        if state.get("cancelling"):
+            body = "Cancelling…"
+        elif state.get("status") and pct == 0:
+            body = str(state["status"])
+        else:
+            body = "Downloading in the background"
+        prev_id = self._bg_notif_ids.get(target_id, 0)
+        new_id = self._send_desktop_notification(
+            summary=f"Updating {name}",
+            body=body,
+            replaces_id=prev_id,
+            progress=pct,
+            resident=True,
+            actions=["cancel", "Cancel"],
+            expire_timeout=0,
+        )
+        if new_id > 0:
+            if prev_id > 0 and prev_id != new_id:
+                self._bg_notif_targets_by_id.pop(prev_id, None)
+            self._bg_notif_ids[target_id] = new_id
+            self._bg_notif_targets_by_id[new_id] = target_id
+
+    def _finish_bg_notification(self, target_id: str, summary: str, body: str = "") -> None:
+        notif_id = self._bg_notif_ids.pop(target_id, 0)
+        self._bg_notif_last_push.pop(target_id, None)
+        if notif_id > 0:
+            self._close_desktop_notification(notif_id)
+        if self._background_mode:
+            self._send_desktop_notification(
+                summary=summary,
+                body=body,
+                replaces_id=0,
+                resident=False,
+                expire_timeout=4500,
+            )
+            if not self._cancel_events:
+                self._shutdown_and_close()
+
+    def _clear_all_bg_notifications(self) -> None:
+        for notif_id in list(self._bg_notif_ids.values()):
+            self._close_desktop_notification(notif_id)
+        self._bg_notif_ids.clear()
+        self._bg_notif_last_push.clear()
+        self._bg_notif_targets_by_id.clear()
+
+    def resume_from_background(self) -> None:
+        self._background_mode = False
+        self._clear_all_bg_notifications()
+        self.set_visible(True)
+        self.present()
+
+    def _shutdown_and_close(self) -> None:
+        self._background_mode = False
+        self._clear_all_bg_notifications()
+        if self._dbus_conn is not None and self._dbus_action_sub_id:
+            try:
+                self._dbus_conn.signal_unsubscribe(self._dbus_action_sub_id)
+            except Exception:
+                pass
+            self._dbus_action_sub_id = 0
         if self._theme_monitor is not None:
             try:
                 self._theme_monitor.cancel()
@@ -1151,6 +1340,28 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         for ev in list(self._cancel_events.values()):
             ev.set()
         self._executor.shutdown(wait=False, cancel_futures=True)
+        app = self.get_application()
+        if app is not None:
+            app.quit()
+        else:
+            self.destroy()
+
+    def _on_close_request(self, *_args: Any) -> bool:
+        if self._cancel_events:
+            # Keep active downloads alive in the background with resident progress notifications.
+            self._background_mode = True
+            self.set_visible(False)
+            for tid in list(self._cancel_events):
+                if tid not in self._active_updates:
+                    self._active_updates[tid] = {
+                        "fraction": 0.0,
+                        "status": "Working in the background…",
+                        "cancelling": False,
+                        "name": tid,
+                    }
+                self._push_bg_progress_notification(tid, force=True)
+            return True
+        self._shutdown_and_close()
         return False
 
     def _apply_css(self) -> None:
@@ -2750,6 +2961,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
                     if state is not None:
                         state["fraction"] = f
                     self._update_inline_progress(ctrl["prog"], fraction=f)
+                    self._push_bg_progress_notification(target_id)
                     return False
                 GLib.idle_add(_tick)
 
@@ -2758,6 +2970,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             self._active_updates.pop(target_id, None)
             self._set_slot_busy(ctrl, False)
             self.show_toast(f"Installed {slot['name']}")
+            self._finish_bg_notification(target_id, f"Installed {slot['name']}")
             self._refresh_catalog_states_async()
             if ctrl.get("is_upstream"):
                 self.check_upstream_updates_async()
@@ -2769,8 +2982,10 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             self._refresh_catalog_states_async()
             if isinstance(exc, DownloadCancelledError):
                 self.show_toast(f"Cancelled {slot['name']}")
+                self._finish_bg_notification(target_id, f"Cancelled {slot['name']}")
             else:
                 self.show_toast(f"Could not install {slot['name']}: {exc}")
+                self._finish_bg_notification(target_id, f"Could not install {slot['name']}", str(exc))
 
         self._run_async(
             lambda: self.backend.install(
@@ -2845,6 +3060,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
                         self._update_inline_progress(row_rec["prog"], fraction=f)
                     elif extra_btn is not None:
                         extra_btn.set_label(f"{int(round(f * 100))}%")
+                    self._push_bg_progress_notification(target_id)
                     return False
                 GLib.idle_add(_tick)
             elif prog.phase == "preparing" and prog.filename:
@@ -2856,6 +3072,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
                         row_rec = self._upstream_rows.get(target_id)
                         if row_rec is not None and not state.get("cancelling"):
                             row_rec["prog"]["bar"].set_tooltip_text(m)
+                        self._push_bg_progress_notification(target_id)
                     return False
                 GLib.idle_add(_prep)
 
@@ -2869,6 +3086,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
                 extra_btn.set_label("Update")
             self._available_upstream_updates.pop(target_id, None)
             self.show_toast(res.message)
+            self._finish_bg_notification(target_id, f"Updated {slot['name']}", res.message)
             self._refresh_catalog_states_async()
             if ctrl.get("is_upstream") or slot.get("managed_runtime") == "openclaw":
                 self.check_upstream_updates_async()
@@ -2886,8 +3104,10 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             self._refresh_catalog_states_async()
             if isinstance(exc, DownloadCancelledError):
                 self.show_toast(f"Cancelled updating {slot['name']}")
+                self._finish_bg_notification(target_id, f"Cancelled updating {slot['name']}")
             else:
                 self.show_toast(f"Could not update {slot['name']}: {exc}")
+                self._finish_bg_notification(target_id, f"Could not update {slot['name']}", str(exc))
 
         self._run_async(
             lambda: self.backend.install(
@@ -3015,6 +3235,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         if state is not None:
             state["cancelling"] = True
             self.show_toast(f"Cancelling {state['name']}…", persist=True)
+            self._push_bg_progress_notification(item_id, force=True)
         # Immediately disable cancel button and reflect cancelling state on all active views.
         if ":" in item_id:
             hid, _, sk = item_id.partition(":")
@@ -3542,7 +3763,7 @@ class KansoStoreApp(Gtk.Application):
             )
             self._auto_install_id = None
             self._auto_remove_id = None
-        self.window.present()
+        self.window.resume_from_background()
 
     def do_command_line(self, command_line: Gio.ApplicationCommandLine) -> int:
         argv = list(command_line.get_arguments())[1:]
@@ -3559,7 +3780,7 @@ class KansoStoreApp(Gtk.Application):
                 self.window.open_and_remove(args.remove, view_key=args.view)
             else:
                 self.window.switch_view(args.view)
-                self.window.present()
+                self.window.resume_from_background()
         return 0
 
 

@@ -1212,6 +1212,44 @@ class TestKansoStoreHeadlessGtk4(unittest.TestCase):
                 self.assertEqual(oc_row_after["prog"]["cancel_btn"].get_tooltip_text(), "Cancelling…")
                 self.assertEqual(oc_row_after["prog"]["pct_lbl"].get_text(), "…")
 
+                # Closing while a download is active hides window and posts a resident progress notification.
+                sent_notifs: list[dict[str, object]] = []
+                closed_notifs: list[int] = []
+                win._cancel_events["openclaw:desktop"] = threading.Event()
+                win._active_updates["openclaw:desktop"] = {
+                    "fraction": 0.42,
+                    "status": "Downloading…",
+                    "cancelling": False,
+                    "name": "OpenClaw Desktop",
+                }
+                with (
+                    patch.object(
+                        win,
+                        "_send_desktop_notification",
+                        side_effect=lambda **kw: (sent_notifs.append(kw), 77)[1],
+                    ),
+                    patch.object(win, "_close_desktop_notification", side_effect=closed_notifs.append),
+                ):
+                    keep_alive = win._on_close_request()
+                    self.assertTrue(keep_alive)
+                    self.assertTrue(win._background_mode)
+                    self.assertFalse(win.get_visible())
+                    self.assertEqual(len(sent_notifs), 1)
+                    self.assertTrue(sent_notifs[0]["resident"])
+                    self.assertEqual(sent_notifs[0]["progress"], 42)
+                    self.assertEqual(sent_notifs[0]["actions"], ["cancel", "Cancel"])
+
+                    # Clicking Cancel on the notification cancels the matching download.
+                    from gi.repository import GLib
+                    win._on_notif_action_invoked(None, None, "", "", "", GLib.Variant("(us)", (77, "cancel")))
+                    self.assertTrue(win._cancel_events["openclaw:desktop"].is_set())
+
+                    # Resuming the window exits background mode and closes the resident notification.
+                    win.resume_from_background()
+                    self.assertFalse(win._background_mode)
+                    self.assertTrue(win.get_visible())
+                    self.assertIn(77, closed_notifs)
+
                 win._cancel_events.pop("openclaw:desktop", None)
                 win._active_updates.pop("openclaw:desktop", None)
                 win.render_upstream_updates([])

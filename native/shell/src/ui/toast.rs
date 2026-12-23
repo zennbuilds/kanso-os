@@ -130,10 +130,12 @@ pub fn build_notification_card(
     dismiss_btn.connect_clicked(move |_| {
         on_dismiss();
     });
-    header.append(&dismiss_btn);
+    if !item.resident {
+        header.append(&dismiss_btn);
+    }
     card.append(&header);
 
-    let text = gtk4::Box::new(gtk4::Orientation::Vertical, 8);
+    let text = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
     let summary = gtk4::Label::new(Some(&item.summary));
     summary.set_xalign(0.0);
     summary.set_wrap(true);
@@ -151,6 +153,26 @@ pub fn build_notification_card(
         text.append(&body);
     }
 
+    if let Some(pct) = item.progress {
+        let prog_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
+        prog_row.set_valign(gtk4::Align::Center);
+        let bar = gtk4::ProgressBar::new();
+        bar.add_css_class("notification-progress");
+        bar.set_hexpand(true);
+        bar.set_valign(gtk4::Align::Center);
+        bar.set_fraction(f64::from(pct.min(100)) / 100.0);
+
+        let pct_lbl = gtk4::Label::new(Some(&format!("{}%", pct.min(100))));
+        pct_lbl.add_css_class("notification-progress-pct");
+        pct_lbl.set_xalign(1.0);
+        pct_lbl.set_width_chars(4);
+        pct_lbl.set_valign(gtk4::Align::Center);
+
+        prog_row.append(&bar);
+        prog_row.append(&pct_lbl);
+        text.append(&prog_row);
+    }
+
     if item.sender.is_some() || item.actions.iter().any(|(key, _)| key == "default") {
         let open = gtk4::Button::builder().child(&text).hexpand(true).build();
         open.add_css_class("notification-open");
@@ -163,7 +185,7 @@ pub fn build_notification_card(
         card.append(&text);
     }
 
-    if !in_history && item.actions.iter().any(|(key, _)| key != "default") {
+    if item.actions.iter().any(|(key, _)| key != "default") && (!in_history || item.resident) {
         let actions_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
         for (key, label) in item.actions.iter().filter(|(key, _)| key != "default") {
             let btn = gtk4::Button::with_label(label);
@@ -364,10 +386,38 @@ impl ToastManager {
             return;
         }
 
-        // Replace an already-visible toast with the same notification ID.
-        self.hide(item.id);
+        // Update an already-visible toast in place (zero window teardown/flicker on progress updates).
+        let existing = {
+            let st = self.state.borrow();
+            st.entries.iter().find(|e| e.id == item.id).map(|e| {
+                (
+                    e.window.clone(),
+                    Rc::clone(&e.measured_nat_h),
+                    st.palette.clone(),
+                    st.themes_dir.clone(),
+                    st.prefs.icon_size,
+                )
+            })
+        };
+        if let Some((window, measured_nat_h, palette, themes_dir, icon_size)) = existing {
+            let card = build_notification_card(
+                item,
+                false,
+                &palette,
+                &themes_dir,
+                icon_size,
+                on_dismiss,
+                on_action,
+                check_window,
+            );
+            let (_, nat_h, _, _) = card.measure(gtk4::Orientation::Vertical, TOAST_WIDTH);
+            measured_nat_h.set(nat_h.max(0));
+            window.set_child(Some(&card));
+            self.reposition();
+            return;
+        }
 
-        // Enforce max 4 visible toasts by evicting the oldest entry.
+        // Enforce max 4 visible toasts by evicting the oldest entry (preferring non-resident).
         loop {
             let oldest = {
                 let st = self.state.borrow();
