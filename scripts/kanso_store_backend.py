@@ -250,6 +250,7 @@ class OfficialUpdatesSnapshot:
     error: str = ""
     interactive_check: InteractiveUpdateCheck | None = None
     retired_defaults: list[dict[str, str]] = field(default_factory=list)
+    total_download_bytes: int | None = None
 
     @property
     def total_count(self) -> int:
@@ -297,6 +298,41 @@ def format_bytes(num_bytes: int | None) -> str:
             return f"{value:.1f} {unit}"
         value /= 1024.0
     return f"{num_bytes} B"
+
+
+def format_size_progress(downloaded_bytes: int | None, total_bytes: int | None) -> str:
+    """Format a compact downloaded/total byte readout (e.g. '62.4 MB / 245 MB')."""
+    dl = int(downloaded_bytes) if downloaded_bytes is not None and downloaded_bytes >= 0 else 0
+    tot = int(total_bytes) if total_bytes is not None and total_bytes > 0 else 0
+    if tot > 0:
+        return f"{format_bytes(min(dl, tot))} / {format_bytes(tot)}"
+    if dl > 0:
+        return format_bytes(dl)
+    return ""
+
+
+_SIZE_UNITS: dict[str, float] = {
+    "b": 1.0,
+    "kb": 1000.0,
+    "mb": 1000.0**2,
+    "gb": 1000.0**3,
+    "tb": 1000.0**4,
+    "kib": 1024.0,
+    "mib": 1024.0**2,
+    "gib": 1024.0**3,
+    "tib": 1024.0**4,
+}
+
+
+def _parse_size_to_bytes(raw: str) -> int | None:
+    """Parse a pacman size string like '142.30 MiB' into integer bytes."""
+    m = re.search(r"([0-9]+(?:\.[0-9]+)?)\s*([KMGTP]?i?B)\b", str(raw), re.IGNORECASE)
+    if not m:
+        return None
+    mult = _SIZE_UNITS.get(m.group(2).lower())
+    if mult is None:
+        return None
+    return int(round(float(m.group(1)) * mult))
 
 
 def directory_size_bytes(path: Path) -> int:
@@ -1195,6 +1231,72 @@ class KansoStoreBackend:
             payload = {}
         if proc.returncode != 0 or not payload.get("ok", proc.returncode == 0):
             err = payload.get("error") or (proc.stderr or proc.stdout or f"pkexec exited with code {proc.returncode}").strip()
+            raise StoreError(err)
+        return payload
+
+    def _run_pkg_helper_streaming(
+        self,
+        action: str,
+        packages: Sequence[str] = (),
+        *,
+        extra_flags: Sequence[str] = (),
+        status_cb: Callable[[str, float | None], None] | None = None,
+        cancel_event: threading.Event | None = None,
+    ) -> dict[str, Any]:
+        """Run kanso_pkg_helper.py in --stream mode, forwarding live progress lines."""
+        argv = [
+            "pkexec",
+            str(self.paths.pkg_helper_path),
+            "--stream",
+            action,
+            *extra_flags,
+            *packages,
+        ]
+        proc = subprocess.Popen(
+            argv,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+            start_new_session=True,
+            env={**os.environ, "LC_ALL": "C"},
+        )
+        final_payload: dict[str, Any] | None = None
+        assert proc.stdout is not None
+        try:
+            for raw in proc.stdout:
+                if cancel_event is not None and cancel_event.is_set():
+                    try:
+                        os.killpg(proc.pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                    proc.wait(timeout=3)
+                    raise DownloadCancelledError("System update cancelled.")
+                line = raw.strip()
+                if not line:
+                    continue
+                try:
+                    ev = json.loads(line)
+                except ValueError:
+                    continue
+                if ev.get("event") == "line" and status_cb is not None:
+                    msg, frac = self._parse_pkg_progress_line(str(ev.get("line") or ""))
+                    if msg:
+                        status_cb(msg, frac)
+                elif ev.get("event") == "result" and isinstance(ev.get("payload"), dict):
+                    final_payload = ev["payload"]
+            rc = proc.wait(timeout=30)
+            stderr = proc.stderr.read() if proc.stderr is not None else ""
+        finally:
+            if proc.poll() is None:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+        payload = final_payload or {}
+        if rc != 0 or not payload.get("ok", rc == 0):
+            err = payload.get("error") or (stderr or f"pkexec exited with code {rc}").strip()
             raise StoreError(err)
         return payload
 
@@ -2898,11 +3000,31 @@ class KansoStoreBackend:
         parsed = self._parse_update_lines(proc.stdout, channel="official_pacman")
         kanso_updates = sorted((u for u in parsed if u.is_kanso), key=lambda u: u.package)
         system_updates = sorted((u for u in parsed if not u.is_kanso), key=lambda u: u.package)
+        total_dl_bytes: int | None = None
+        if parsed and self._which("pacman"):
+            pkg_names = [u.package for u in (*kanso_updates, *system_updates)]
+            try:
+                si = self._runner(["pacman", "-Si", "--", *pkg_names], timeout=30)
+            except (OSError, subprocess.TimeoutExpired):
+                si = None
+            if si is not None and si.returncode == 0 and si.stdout:
+                acc = 0
+                found = False
+                for line in si.stdout.splitlines():
+                    if line.lstrip().startswith("Download Size"):
+                        val = line.split(":", 1)[1] if ":" in line else ""
+                        parsed_sz = _parse_size_to_bytes(val)
+                        if parsed_sz is not None:
+                            acc += parsed_sz
+                            found = True
+                if found:
+                    total_dl_bytes = acc
         return OfficialUpdatesSnapshot(
             kanso_updates=kanso_updates,
             system_updates=system_updates,
             checked_at=now,
             btrfs_safety=safety,
+            total_download_bytes=total_dl_bytes,
         )
 
     def detect_retired_defaults(self) -> list[dict[str, str]]:
@@ -3186,7 +3308,16 @@ class KansoStoreBackend:
                 else "Authenticating and applying system updates…",
                 0.20,
             )
-        details = self._run_pkg_helper("update-official", (), extra_flags=flags)
+        if self._runner is _default_runner and status_cb is not None:
+            details = self._run_pkg_helper_streaming(
+                "update-official",
+                (),
+                extra_flags=flags,
+                status_cb=status_cb,
+                cancel_event=cancel_event,
+            )
+        else:
+            details = self._run_pkg_helper("update-official", (), extra_flags=flags)
         try:
             import kanso_migrations
 
@@ -3281,4 +3412,61 @@ class KansoStoreBackend:
                 "argv": argv,
                 "stdout": proc.stdout,
             },
+        )
+
+    def apply_single_aur_package(
+        self,
+        package: str,
+        *,
+        opt_in: bool = False,
+        status_cb: Callable[[str, float | None], None] | None = None,
+        cancel_event: threading.Event | None = None,
+    ) -> ActionResult:
+        """Update a single Community AUR package with streaming status and cancel support."""
+        if not opt_in:
+            raise AurOptInRequiredError(
+                f"Community AUR updates require explicit opt-in. {COMMUNITY_AUR_HONESTY_BANNER}."
+            )
+        if not kanso_pkg_helper.VALID_PKG_RE.fullmatch(package) or package.startswith("-"):
+            raise StoreError(f"Invalid AUR package name: {package!r}")
+        helper = self.detect_aur_helper()
+        if not helper:
+            raise StoreError("No Community AUR helper (yay or paru) is installed.")
+        if cancel_event is not None and cancel_event.is_set():
+            raise DownloadCancelledError(f"Cancelled updating {package}.")
+        if self._runner is _default_runner:
+            sudo_flags = ["--sudo", "pkexec"] if self._which("pkexec") else []
+            if helper == "yay":
+                argv = [
+                    helper,
+                    "-S",
+                    "--needed",
+                    "--noconfirm",
+                    "--answerdiff",
+                    "None",
+                    "--answerclean",
+                    "None",
+                    *sudo_flags,
+                    "--",
+                    package,
+                ]
+            else:
+                argv = [helper, "-S", "--needed", "--noconfirm", "--skipreview", *sudo_flags, "--", package]
+        else:
+            argv = [helper, "-S", "--needed", "--", package]
+        if status_cb is not None:
+            status_cb(f"Building {package}…", 0.15)
+        proc = self._run_streaming_command(argv, status_cb=status_cb, cancel_event=cancel_event, timeout=900)
+        if proc.returncode != 0:
+            err = (proc.stderr or proc.stdout or f"{helper} exited with code {proc.returncode}").strip()
+            raise StoreError(err)
+        if status_cb is not None:
+            status_cb(f"Updated {package}.", 1.0)
+        return ActionResult(
+            ok=True,
+            target_id=f"aur:{package}",
+            action="update-aur-single",
+            lane="pacman-curated",
+            message=f"Updated {package} from Community AUR.",
+            details={"channel": "community_aur", "helper": helper, "package": package, "argv": argv},
         )

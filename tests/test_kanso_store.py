@@ -446,7 +446,9 @@ class TestKansoStoreBackendLanes(unittest.TestCase):
             self.assertEqual([u.package for u in off.system_updates], ["linux", "mesa"])
             self.assertTrue(off.btrfs_safety.is_btrfs_root)
             self.assertTrue(off.btrfs_safety.ready)
-            self.assertEqual(calls, [["checkupdates", "--nocolor"]])
+            self.assertEqual(calls[0], ["checkupdates", "--nocolor"])
+            self.assertEqual(backend_mod.format_size_progress(50 * 1024 * 1024, 100 * 1024 * 1024), "50.0 MB / 100 MB")
+            self.assertEqual(backend_mod._parse_size_to_bytes("142.5 MiB"), int(round(142.5 * 1024 * 1024)))
 
             # Community AUR check without opt-in does NOT invoke yay.
             calls.clear()
@@ -787,14 +789,15 @@ class TestKansoCliAndPackagingAssets(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertTrue(json.loads(out.getvalue())["ok"])
 
-            # kanso update --check (Official only — never AUR)
+            # kanso update --check (Official only — never AUR; also fetches rootless pacman -Si size)
             calls.clear()
             out = io.StringIO()
             with redirect_stdout(out):
                 rc = kanso_cli.main(["update", "--check"], backend=backend)
             self.assertEqual(rc, 0)
             self.assertIn("Kanso OS packages: 1", out.getvalue())
-            self.assertEqual(calls, [["checkupdates", "--nocolor"]])
+            self.assertEqual(calls[0], ["checkupdates", "--nocolor"])
+            self.assertFalse(any(c[0] in ("yay", "paru") for c in calls))
 
             # kanso update --aur --check (Explicitly separate with honesty notice)
             calls.clear()
@@ -1242,6 +1245,8 @@ class TestKansoStoreHeadlessGtk4(unittest.TestCase):
                 win._cancel_events["openclaw:desktop"] = oc_ev
                 win._active_updates["openclaw:desktop"] = {
                     "fraction": 0.42,
+                    "downloaded_bytes": int(42 * 1024 * 1024),
+                    "total_bytes": int(100 * 1024 * 1024),
                     "status": "Downloading…",
                     "cancelling": False,
                     "name": "OpenClaw Desktop",
@@ -1252,6 +1257,7 @@ class TestKansoStoreHeadlessGtk4(unittest.TestCase):
                 self.assertTrue(oc_row["prog"]["box"].get_visible())
                 self.assertTrue(oc_row["prog"]["cancel_btn"].get_visible())
                 self.assertTrue(oc_row["prog"]["spinner"].is_spinning())
+                self.assertEqual(oc_row["prog"]["size_lbl"].get_text(), "42.0 MB / 100 MB")
                 self.assertEqual(oc_row["prog"]["pct_lbl"].get_text(), "42%")
                 self.assertEqual(oc_row["prog"]["pct_lbl"].get_xalign(), 1.0)
 
@@ -1275,6 +1281,8 @@ class TestKansoStoreHeadlessGtk4(unittest.TestCase):
                 win._cancel_events["openclaw:desktop"] = threading.Event()
                 win._active_updates["openclaw:desktop"] = {
                     "fraction": 0.42,
+                    "downloaded_bytes": int(42 * 1024 * 1024),
+                    "total_bytes": int(100 * 1024 * 1024),
                     "status": "Downloading…",
                     "cancelling": False,
                     "name": "OpenClaw Desktop",
@@ -1294,6 +1302,7 @@ class TestKansoStoreHeadlessGtk4(unittest.TestCase):
                     self.assertEqual(len(sent_notifs), 1)
                     self.assertTrue(sent_notifs[0]["resident"])
                     self.assertEqual(sent_notifs[0]["progress"], 42)
+                    self.assertEqual(sent_notifs[0]["body"], "42.0 MB / 100 MB")
                     self.assertEqual(sent_notifs[0]["actions"], ["cancel", "Cancel"])
 
                     # Clicking Cancel on the notification cancels the matching download.
@@ -1382,9 +1391,11 @@ class TestKansoStoreHeadlessGtk4(unittest.TestCase):
                         interactive_check=backend_mod.InteractiveUpdateCheck(
                             True, "official_pacman", ["Package replacement requires confirmation"], "Review in terminal"
                         ),
+                        total_download_bytes=142 * 1024 * 1024,
                     )
                 )
                 self.assertEqual(uw["official_title"].get_text(), "3 updates available")
+                self.assertIn("142 MB", uw["official_sub"].get_text())
                 self.assertTrue(uw["official_interactive_box"].get_visible())
 
                 # First two rows in official_list must be Kanso OS packages with 'Kanso' tag.
@@ -1410,16 +1421,34 @@ class TestKansoStoreHeadlessGtk4(unittest.TestCase):
                 self.assertIn("unreachable", uw["aur_status"].get_text())
                 self.assertFalse(uw["apply_aur_btn"].get_visible())
 
-                # Community AUR: >0 updates -> shows Update AUR button!
+                # Community AUR: >0 updates -> shows Update AUR button AND per-package progress/cancel row!
                 win.render_community_aur_updates(
                     backend_mod.CommunityAurUpdatesSnapshot(
-                        aur_updates=[backend_mod.UpdateEntry("zen-browser-bin", "1.0", "1.1", "community_aur")],
+                        aur_updates=[
+                            backend_mod.UpdateEntry("zen-browser-bin", "1.0", "1.1", "community_aur"),
+                            backend_mod.UpdateEntry("oh-my-posh", "33.4", "33.5", "community_aur"),
+                        ],
                         opt_in_enabled=True,
                         aur_helper="yay",
                     )
                 )
                 self.assertTrue(uw["apply_aur_btn"].get_visible())
                 self.assertTrue(uw["aur_terminal_btn"].get_visible())
+                self.assertIn("aur:zen-browser-bin", win._aur_rows)
+                self.assertIn("aur:oh-my-posh", win._aur_rows)
+                win._cancel_events["aur:zen-browser-bin"] = threading.Event()
+                win._active_updates["aur:zen-browser-bin"] = {
+                    "fraction": 0.55,
+                    "status": "Building…",
+                    "cancelling": False,
+                    "name": "zen-browser-bin",
+                }
+                win._sync_aur_row_state("zen-browser-bin")
+                self.assertTrue(win._aur_rows["aur:zen-browser-bin"]["prog"]["box"].get_visible())
+                self.assertTrue(win._aur_rows["aur:zen-browser-bin"]["prog"]["cancel_btn"].get_visible())
+                self.assertFalse(win._aur_rows["aur:oh-my-posh"]["prog"]["box"].get_visible())
+                win._cancel_events.pop("aur:zen-browser-bin", None)
+                win._active_updates.pop("aur:zen-browser-bin", None)
 
                 # 8. CLI --install and --remove deep-link arguments parse cleanly.
                 parsed_in = kanso_store.parse_args(["--view", "models", "--install", "whisper-distil-large-v3"])

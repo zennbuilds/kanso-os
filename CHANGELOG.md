@@ -4,6 +4,8 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+- Show live download size progress (`MB / MB`) in Kanso Store App Updates, Models, and background resident notifications, compute total download size (via rootless `pacman -Si`) and add opt-in `--stream` progress output in `kanso_pkg_helper.py` for Official Kanso & Arch updates (single combined progress bar), and give each Community AUR package its own progress bar, status readout, `Update` button, and cancel `×` control.
+
 - Prevent download/update disk bloat in Kanso Store and OpenClaw: automatically prune superseded OpenClaw version directories and receipt entries after a successful update, sweep orphaned crash/SIGKILL artifacts (`.install-*` under non-blocking `install.lock`, stale `.kanso-dl-*.part`, `blobs/*.incomplete`, and upstream `.staging-*`/`.backup-*` dirs older than 1 hour) on Store startup and OpenClaw install lock acquisition, remove Whisper `*.incomplete` files on non-cancel failures, and make `npm`-based CLI harness installs cancellable while removing half-installed fresh runtime directories on failure or cancellation.
 
 - Add Android Play Store–style progress bar (`value` 0–100) and ongoing `resident` notification support to Kanso Shell's `org.freedesktop.Notifications` daemon (flat themed 4px bar, tabular `%`, hidden dismiss `×` button for active resident items, in-place `replaces_id` updates without flickering, and `Clear All` protection), and hand off active Kanso Store downloads to the background with a resident cancellable progress notification when the Store window is closed.
