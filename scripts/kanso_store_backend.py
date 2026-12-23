@@ -1723,14 +1723,26 @@ class KansoStoreBackend:
             raise StoreError("The npm registry returned an unexpected OpenClaw release record.")
         return {"version": version, "tarball": tarball, "integrity": integrity}
 
-    def _openclaw_download_verified(self, url: str, integrity: str, dest: Path) -> tuple[str, int]:
+    def _openclaw_download_verified(
+        self,
+        url: str,
+        integrity: str,
+        dest: Path,
+        *,
+        progress_cb: Callable[[DownloadProgress], None] | None = None,
+        cancel_event: threading.Event | None = None,
+        item_id: str = "openclaw:desktop",
+    ) -> tuple[str, int]:
         """Download the OpenClaw tarball, verifying the registry sha512 integrity.
 
         Returns ``(sha256_hex, size_bytes)`` computed while streaming.
         """
+        if cancel_event is not None and cancel_event.is_set():
+            raise DownloadCancelledError("Download cancelled for OpenClaw.")
         expected_b64 = integrity.split("-", 1)[1] if "-" in integrity else ""
         digest512 = hashlib.sha512()
         digest256 = hashlib.sha256()
+        downloaded = 0
         req = urllib.request.Request(url, headers={"User-Agent": "KansoStore/1.0"})
         try:
             if self._opener is not None:
@@ -1738,15 +1750,43 @@ class KansoStoreBackend:
             else:
                 resp_ctx = urllib.request.urlopen(req, timeout=180)
             with resp_ctx as resp, dest.open("wb") as out:
+                total_len: int | None = None
+                headers = getattr(resp, "headers", None)
+                if headers is not None and hasattr(headers, "get"):
+                    raw_len = headers.get("Content-Length")
+                    if raw_len and str(raw_len).isdigit():
+                        total_len = int(raw_len)
                 while True:
-                    chunk = resp.read(1024 * 1024)
+                    if cancel_event is not None and cancel_event.is_set():
+                        raise DownloadCancelledError("Download cancelled for OpenClaw.")
+                    chunk = resp.read(256 * 1024)
                     if not chunk:
                         break
                     digest512.update(chunk)
                     digest256.update(chunk)
                     out.write(chunk)
+                    downloaded += len(chunk)
+                    if progress_cb is not None:
+                        frac = min(1.0, downloaded / total_len) if (total_len and total_len > 0) else 0.0
+                        progress_cb(
+                            DownloadProgress(
+                                item_id=item_id,
+                                filename=dest.name,
+                                downloaded_bytes=downloaded,
+                                total_bytes=total_len,
+                                fraction=frac,
+                                phase="downloading",
+                            )
+                        )
+        except DownloadCancelledError:
+            dest.unlink(missing_ok=True)
+            raise
         except (OSError, urllib.error.URLError) as error:
+            dest.unlink(missing_ok=True)
             raise StoreError(f"Could not download OpenClaw from {url}: {error}") from error
+        if cancel_event is not None and cancel_event.is_set():
+            dest.unlink(missing_ok=True)
+            raise DownloadCancelledError("Download cancelled for OpenClaw.")
         import base64
 
         actual_b64 = base64.b64encode(digest512.digest()).decode("ascii")
@@ -1758,14 +1798,39 @@ class KansoStoreBackend:
             )
         return digest256.hexdigest(), dest.stat().st_size
 
-    def _openclaw_dynamic_pin(self, latest: dict[str, str]) -> dict[str, Any]:
+    def _openclaw_dynamic_pin(
+        self,
+        latest: dict[str, str],
+        *,
+        archive_dest: Path | None = None,
+        progress_cb: Callable[[DownloadProgress], None] | None = None,
+        cancel_event: threading.Event | None = None,
+        item_id: str = "openclaw:desktop",
+    ) -> dict[str, Any]:
         """Build a verified pin for a registry release (see class notes above)."""
         import openclaw_install
 
         base_pin = openclaw_install.manifest()
-        with tempfile.TemporaryDirectory(prefix="openclaw-update-") as temporary:
-            archive_path = Path(temporary) / f"openclaw-{latest['version']}.tgz"
-            sha256, size = self._openclaw_download_verified(latest["tarball"], latest["integrity"], archive_path)
+        if archive_dest is not None:
+            sha256, size = self._openclaw_download_verified(
+                latest["tarball"],
+                latest["integrity"],
+                archive_dest,
+                progress_cb=progress_cb,
+                cancel_event=cancel_event,
+                item_id=item_id,
+            )
+        else:
+            with tempfile.TemporaryDirectory(prefix="openclaw-update-") as temporary:
+                archive_path = Path(temporary) / f"openclaw-{latest['version']}.tgz"
+                sha256, size = self._openclaw_download_verified(
+                    latest["tarball"],
+                    latest["integrity"],
+                    archive_path,
+                    progress_cb=progress_cb,
+                    cancel_event=cancel_event,
+                    item_id=item_id,
+                )
         return {
             "version": latest["version"],
             "tag": f"v{latest['version']}",
@@ -1788,6 +1853,22 @@ class KansoStoreBackend:
         import openclaw_install
         import openclaw_runtime
 
+        target_id = entry["target_id"]
+        if cancel_event is not None and cancel_event.is_set():
+            raise DownloadCancelledError(f"Download cancelled for {entry['name']}.")
+
+        if progress_cb is not None:
+            progress_cb(
+                DownloadProgress(
+                    item_id=target_id,
+                    filename=entry["name"],
+                    downloaded_bytes=0,
+                    total_bytes=None,
+                    fraction=0.0,
+                    phase="preparing",
+                )
+            )
+
         install_dir = _expand_user_path(entry["install_path"], self.paths.home)
         installed, _verified, _size, installed_version = self._openclaw_installed_info(install_dir)
 
@@ -1797,26 +1878,70 @@ class KansoStoreBackend:
             latest = self._openclaw_registry_latest()
         except (StoreError, OSError, urllib.error.URLError, ValueError):
             latest = None
-        if latest is not None:
-            latest_version = latest["version"]
-            newer = installed and _parse_version_tuple(latest_version) > _parse_version_tuple(installed_version)
-            if not installed or newer:
-                pin = self._openclaw_dynamic_pin(latest)
+
+        if cancel_event is not None and cancel_event.is_set():
+            raise DownloadCancelledError(f"Download cancelled for {entry['name']}.")
 
         def _progress(message: str) -> None:
             if progress_cb is not None:
                 progress_cb(
                     DownloadProgress(
-                        item_id=entry["target_id"],
+                        item_id=target_id,
                         filename=message,
                         downloaded_bytes=0,
                         total_bytes=None,
                         fraction=0.0,
+                        phase="preparing",
+                    )
+                )
+
+        def _dl_progress(downloaded: int, total: int | None) -> None:
+            if progress_cb is not None:
+                frac = min(1.0, downloaded / total) if (total and total > 0) else 0.0
+                progress_cb(
+                    DownloadProgress(
+                        item_id=target_id,
+                        filename=entry["name"],
+                        downloaded_bytes=downloaded,
+                        total_bytes=total,
+                        fraction=frac,
                         phase="downloading",
                     )
                 )
 
-        result = openclaw_install.install(root=install_dir, progress=_progress, pin=pin)
+        try:
+            with tempfile.TemporaryDirectory(prefix="openclaw-dl-") as tmp_dir:
+                archive_path: Path | None = None
+                if latest is not None:
+                    latest_version = latest["version"]
+                    newer = installed and _parse_version_tuple(latest_version) > _parse_version_tuple(installed_version)
+                    if not installed or newer:
+                        candidate = Path(tmp_dir) / f"openclaw-{latest['version']}.tgz"
+                        pin = self._openclaw_dynamic_pin(
+                            latest,
+                            archive_dest=candidate,
+                            progress_cb=progress_cb,
+                            cancel_event=cancel_event,
+                            item_id=target_id,
+                        )
+                        archive_path = candidate
+
+                if cancel_event is not None and cancel_event.is_set():
+                    raise DownloadCancelledError(f"Download cancelled for {entry['name']}.")
+
+                install_kwargs: dict[str, Any] = {
+                    "root": install_dir,
+                    "progress": _progress,
+                    "pin": pin,
+                    "cancel_event": cancel_event,
+                    "progress_cb": _dl_progress,
+                }
+                if archive_path is not None:
+                    install_kwargs["archive_path"] = archive_path
+                result = openclaw_install.install(**install_kwargs)
+        except openclaw_install.OpenClawCancelledError as exc:
+            raise DownloadCancelledError(str(exc)) from exc
+
         if pin is not None:
             openclaw_install.write_user_pin(pin, root=install_dir)
         openclaw_runtime.ensure_user_service(home=self.paths.home)
@@ -1831,7 +1956,7 @@ class KansoStoreBackend:
             message = f"{entry['name']} {version} is already installed."
         return ActionResult(
             ok=True,
-            target_id=entry["target_id"],
+            target_id=target_id,
             action="install",
             lane="user-runtime",
             message=message,
@@ -1927,6 +2052,8 @@ class KansoStoreBackend:
         progress_cb: Callable[[DownloadProgress], None] | None = None,
         cancel_event: threading.Event | None = None,
     ) -> ActionResult:
+        if cancel_event is not None and cancel_event.is_set():
+            raise DownloadCancelledError(f"Download cancelled for {entry['name']}.")
         manifest_url = str(entry.get("manifest_url") or "")
         if not manifest_url:
             raise StoreError("Antigravity upstream manifest URL is missing from catalog.")
@@ -1934,6 +2061,8 @@ class KansoStoreBackend:
             yaml_text = self._http_fetch_text(manifest_url, timeout=15)
         except (OSError, urllib.error.URLError) as exc:
             raise StoreError(f"Could not reach Antigravity release manifest: {exc}") from exc
+        if cancel_event is not None and cancel_event.is_set():
+            raise DownloadCancelledError(f"Download cancelled for {entry['name']}.")
 
         version, build_version, tarball_url = _parse_antigravity_manifest(yaml_text)
         install_dir = _expand_user_path(entry["install_path"], self.paths.home)
@@ -1954,9 +2083,13 @@ class KansoStoreBackend:
                 cancel_event=cancel_event,
                 opener=self._opener,
             )
+            if cancel_event is not None and cancel_event.is_set():
+                raise DownloadCancelledError(f"Download cancelled for {entry['name']}.")
             extract_root = tmp_dir / "extracted"
             extract_root.mkdir(parents=True, exist_ok=True)
             safe_extract_tarball(archive_path, extract_root)
+            if cancel_event is not None and cancel_event.is_set():
+                raise DownloadCancelledError(f"Download cancelled for {entry['name']}.")
 
             # Locate extracted app root (Antigravity-x64/ or single top-level directory).
             # Google renamed the executable from 'antigravity' to 'antigravity-app' in 2.43+.
@@ -2033,6 +2166,8 @@ class KansoStoreBackend:
         progress_cb: Callable[[DownloadProgress], None] | None = None,
         cancel_event: threading.Event | None = None,
     ) -> ActionResult:
+        if cancel_event is not None and cancel_event.is_set():
+            raise DownloadCancelledError(f"Download cancelled for {entry['name']}.")
         download_url = str(entry.get("download_url") or "")
         if not download_url:
             raise StoreError("ChatGPT upstream download URL is missing from catalog.")
@@ -2041,6 +2176,8 @@ class KansoStoreBackend:
             head_meta = self._http_head_metadata(download_url, timeout=12)
         except (OSError, urllib.error.URLError):
             head_meta = {}
+        if cancel_event is not None and cancel_event.is_set():
+            raise DownloadCancelledError(f"Download cancelled for {entry['name']}.")
 
         install_dir = _expand_user_path(entry["install_path"], self.paths.home)
         share_root = self.paths.home / ".local" / "share"
@@ -2062,6 +2199,8 @@ class KansoStoreBackend:
                 cancel_event=cancel_event,
                 opener=self._opener,
             )
+            if cancel_event is not None and cancel_event.is_set():
+                raise DownloadCancelledError(f"Download cancelled for {entry['name']}.")
 
             unpack_dir = tmp_dir / "deb"
             unpack_dir.mkdir(parents=True, exist_ok=True)
@@ -2073,6 +2212,8 @@ class KansoStoreBackend:
                 raise StoreError("Neither bsdtar nor ar is available to extract ChatGPT .deb package.")
             if proc.returncode != 0:
                 raise StoreError(f"Failed to unpack ChatGPT .deb: {(proc.stderr or proc.stdout).strip()}")
+            if cancel_event is not None and cancel_event.is_set():
+                raise DownloadCancelledError(f"Download cancelled for {entry['name']}.")
 
             data_archives = sorted(unpack_dir.glob("data.tar.*"))
             if not data_archives:

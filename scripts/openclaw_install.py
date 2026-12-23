@@ -11,8 +11,10 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
+import time
 import urllib.error
 import urllib.request
 
@@ -27,6 +29,10 @@ OWNED_RELPATHS = (
 
 
 class OpenClawError(RuntimeError):
+    pass
+
+
+class OpenClawCancelledError(OpenClawError):
     pass
 
 
@@ -221,22 +227,49 @@ def check_dependencies(pin: dict) -> None:
         )
 
 
-def download(artifact: dict, target: Path, max_bytes: int = 250_000_000) -> None:
+def download(
+    artifact: dict,
+    target: Path,
+    max_bytes: int = 250_000_000,
+    *,
+    cancel_event=None,
+    progress_cb=None,
+) -> None:
+    if cancel_event is not None and cancel_event.is_set():
+        raise OpenClawCancelledError('OpenClaw download cancelled.')
     request = urllib.request.Request(artifact['url'], headers={'User-Agent': 'kanso-openclaw-installer'})
     expected_size = artifact.get('size')
     limit = min(max_bytes, expected_size) if isinstance(expected_size, int) and expected_size > 0 else max_bytes
     try:
         with urllib.request.urlopen(request, timeout=180) as source, target.open('wb') as output:
+            header_len = None
+            headers = getattr(source, 'headers', None)
+            if headers is not None and hasattr(headers, 'get'):
+                raw_len = headers.get('Content-Length')
+                if raw_len and str(raw_len).isdigit():
+                    header_len = int(raw_len)
+            total_hint = expected_size if isinstance(expected_size, int) and expected_size > 0 else header_len
             total = 0
-            while chunk := source.read(1024 * 1024):
+            while chunk := source.read(256 * 1024):
+                if cancel_event is not None and cancel_event.is_set():
+                    raise OpenClawCancelledError('OpenClaw download cancelled.')
                 total += len(chunk)
                 if total > limit:
                     raise OpenClawError('The OpenClaw download is larger than the expected pinned release artifact.')
                 output.write(chunk)
+                if progress_cb is not None:
+                    progress_cb(total, total_hint)
+    except OpenClawCancelledError:
+        target.unlink(missing_ok=True)
+        raise
     except (OSError, urllib.error.URLError) as error:
+        target.unlink(missing_ok=True)
         raise OpenClawError(
             f"Could not download {artifact['url']}. Check the network and retry. {error}"
         ) from error
+    if cancel_event is not None and cancel_event.is_set():
+        target.unlink(missing_ok=True)
+        raise OpenClawCancelledError('OpenClaw download cancelled.')
     if isinstance(expected_size, int) and target.stat().st_size != expected_size:
         raise OpenClawError(
             'The OpenClaw download size did not match the pinned manifest. Nothing was installed. Retry; do not bypass verification.'
@@ -247,8 +280,10 @@ def download(artifact: dict, target: Path, max_bytes: int = 250_000_000) -> None
         )
 
 
-def _install_from_archive(archive: Path, payload: Path) -> None:
+def _install_from_archive(archive: Path, payload: Path, *, cancel_event=None) -> None:
     """Install the verified tarball into an isolated prefix without running lifecycle scripts."""
+    if cancel_event is not None and cancel_event.is_set():
+        raise OpenClawCancelledError('OpenClaw installation cancelled.')
     npm_cache = payload.parent / 'npm-cache'
     npm_cache.mkdir(mode=0o700, exist_ok=True)
     env = {
@@ -270,23 +305,84 @@ def _install_from_archive(archive: Path, payload: Path) -> None:
         '--no-save',
         str(archive),
     ]
+    if cancel_event is None:
+        try:
+            result = subprocess.run(argv, capture_output=True, text=True, timeout=600, env=env)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise OpenClawError(f'Failed to install OpenClaw dependencies: {error}') from error
+        if result.returncode:
+            detail = (result.stderr.strip() or result.stdout.strip())[-600:]
+            raise OpenClawError(f'OpenClaw package installation failed. {detail}')
+        return
+
     try:
-        result = subprocess.run(argv, capture_output=True, text=True, timeout=600, env=env)
-    except (OSError, subprocess.TimeoutExpired) as error:
+        proc = subprocess.Popen(
+            argv,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=env,
+            start_new_session=True,
+        )
+    except OSError as error:
         raise OpenClawError(f'Failed to install OpenClaw dependencies: {error}') from error
-    if result.returncode:
-        detail = (result.stderr.strip() or result.stdout.strip())[-600:]
+
+    deadline = time.monotonic() + 600
+    try:
+        while proc.poll() is None:
+            if cancel_event.is_set():
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                try:
+                    proc.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    proc.wait(timeout=2)
+                raise OpenClawCancelledError('OpenClaw installation cancelled.')
+            if time.monotonic() > deadline:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                proc.wait(timeout=2)
+                raise OpenClawError('Failed to install OpenClaw dependencies: timed out')
+            time.sleep(0.1)
+    finally:
+        stdout, stderr = proc.communicate()
+
+    if proc.returncode:
+        detail = ((stderr or '').strip() or (stdout or '').strip())[-600:]
         raise OpenClawError(f'OpenClaw package installation failed. {detail}')
 
 
-def install(root: Path | None = None, progress=None, pin: dict | None = None) -> dict:
+def install(
+    root: Path | None = None,
+    progress=None,
+    pin: dict | None = None,
+    *,
+    cancel_event=None,
+    progress_cb=None,
+    archive_path: Path | None = None,
+) -> dict:
     progress = progress or (lambda _msg: None)
     root = root or installation_root()
     pin = pin if pin is not None else manifest(root)
     if not _valid_pin_shape(pin):
         raise OpenClawError('Refusing to install OpenClaw from an invalid pin.')
+    if cancel_event is not None and cancel_event.is_set():
+        raise OpenClawCancelledError('OpenClaw installation cancelled.')
     check_dependencies(pin)
+    if cancel_event is not None and cancel_event.is_set():
+        raise OpenClawCancelledError('OpenClaw installation cancelled.')
     with install_lock(root):
+        if cancel_event is not None and cancel_event.is_set():
+            raise OpenClawCancelledError('OpenClaw installation cancelled.')
         receipt = read_receipt(root)
         if receipt:
             verify_owned(root, receipt)
@@ -304,14 +400,42 @@ def install(root: Path | None = None, progress=None, pin: dict | None = None) ->
         with tempfile.TemporaryDirectory(prefix='.install-', dir=root) as temporary:
             stage = Path(temporary)
             archive = stage / f"openclaw-{pin['version']}.tgz"
-            progress(f"Downloading OpenClaw {pin['version']}…")
-            download(pin['archive'], archive)
+            if archive_path is not None and archive_path.is_file():
+                progress(f"Using verified OpenClaw {pin['version']} archive…")
+                expected_size = pin['archive'].get('size')
+                if isinstance(expected_size, int) and archive_path.stat().st_size != expected_size:
+                    raise OpenClawError(
+                        'The OpenClaw download size did not match the pinned manifest. Nothing was installed. Retry; do not bypass verification.'
+                    )
+                if digest(archive_path) != pin['archive']['sha256']:
+                    raise OpenClawError(
+                        'The OpenClaw download failed its SHA-256 integrity check. Nothing was installed. Retry; do not bypass verification.'
+                    )
+                shutil.copy2(archive_path, archive)
+            else:
+                progress(f"Downloading OpenClaw {pin['version']}…")
+                if cancel_event is not None or progress_cb is not None:
+                    download(pin['archive'], archive, cancel_event=cancel_event, progress_cb=progress_cb)
+                else:
+                    download(pin['archive'], archive)
+            if cancel_event is not None and cancel_event.is_set():
+                raise OpenClawCancelledError('OpenClaw installation cancelled.')
             payload = stage / 'payload'
             payload.mkdir(mode=0o700)
             progress('Verifying license…')
-            download(pin['notice'], payload / 'LICENSE', max_bytes=1024 * 1024)
+            if cancel_event is not None:
+                download(pin['notice'], payload / 'LICENSE', max_bytes=1024 * 1024, cancel_event=cancel_event)
+            else:
+                download(pin['notice'], payload / 'LICENSE', max_bytes=1024 * 1024)
+            if cancel_event is not None and cancel_event.is_set():
+                raise OpenClawCancelledError('OpenClaw installation cancelled.')
             progress('Installing OpenClaw into private storage…')
-            _install_from_archive(archive, payload)
+            if cancel_event is not None:
+                _install_from_archive(archive, payload, cancel_event=cancel_event)
+            else:
+                _install_from_archive(archive, payload)
+            if cancel_event is not None and cancel_event.is_set():
+                raise OpenClawCancelledError('OpenClaw installation cancelled.')
             entrypoint = payload / 'node_modules/openclaw/openclaw.mjs'
             if not entrypoint.is_file():
                 raise OpenClawError('The pinned OpenClaw archive did not contain openclaw.mjs.')
@@ -330,6 +454,8 @@ def install(root: Path | None = None, progress=None, pin: dict | None = None) ->
                 raise OpenClawError(
                     f"The downloaded OpenClaw executable did not report version {pin['version']}."
                 )
+            if cancel_event is not None and cancel_event.is_set():
+                raise OpenClawCancelledError('OpenClaw installation cancelled.')
             files = dict(receipt['files']) if receipt else {}
             if reuse and any(
                 digest(payload / rel) != files[f"{pin['version']}/{rel}"] for rel in OWNED_RELPATHS
