@@ -35,6 +35,7 @@ use kanso_shell::state::media::{MediaSnapshot, cached_art, snapshot as media_sna
 use kanso_shell::state::keyboard_backlight::KeyboardBacklights;
 use kanso_shell::state::night_light;
 use kanso_shell::state::notifications::NotificationServer;
+use kanso_shell::state::tray::TrayService;
 use kanso_shell::state::status::{
     CpuTimes, batteries, cpu_temperature, is_external_monitor_name, read_cpu_percent,
     read_device_mode, read_network_raw, read_volume_raw,
@@ -241,6 +242,7 @@ struct ShellRuntime {
     companion: Rc<CompanionController>,
     screenshot: ScreenshotController,
     notif_server: Rc<RefCell<Option<Rc<NotificationServer>>>>,
+    tray_service: Rc<RefCell<Option<Rc<TrayService>>>>,
     warm_cache: Rc<RefCell<WarmControlCache>>,
     warming_sound: Cell<bool>,
     warming_network: Cell<bool>,
@@ -1238,6 +1240,9 @@ impl ShellRuntime {
         {
             srv.release();
         }
+        if let Some(tray_rc) = self.tray_service.borrow_mut().take() {
+            tray_rc.release();
+        }
     }
 }
 
@@ -1568,6 +1573,7 @@ fn run_shell_daemon(prog: String, preview: bool, notifications: bool) -> ExitCod
             companion,
             screenshot,
             notif_server: Rc::new(RefCell::new(None)),
+            tray_service: Rc::new(RefCell::new(None)),
             warm_cache: Rc::new(RefCell::new(WarmControlCache::default())),
             warming_sound: Cell::new(false),
             warming_network: Cell::new(false),
@@ -1609,6 +1615,26 @@ fn run_shell_daemon(prog: String, preview: bool, notifications: bool) -> ExitCod
         if runtime.own_notifications {
             match gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) {
                 Ok(conn) => {
+                    let tray_conn = conn.clone();
+                    let rt_tray = Rc::downgrade(&runtime);
+                    match TrayService::start(
+                        tray_conn,
+                        prefs.icon_size,
+                        Rc::new(move |items| {
+                            if let Some(rt) = rt_tray.upgrade() {
+                                rt.bars.borrow_mut().apply_tray(items.to_vec());
+                            }
+                        }),
+                    ) {
+                        Ok(tray) => {
+                            let tray_rc = Rc::new(tray);
+                            *runtime.tray_service.borrow_mut() = Some(Rc::clone(&tray_rc));
+                            runtime.bars.borrow_mut().set_tray_service(Some(tray_rc));
+                        }
+                        Err(err) => {
+                            eprintln!("tray watcher unavailable: {err}");
+                        }
+                    }
                     let duration = prefs.notification_duration;
                     let popups_refresh = runtime.popups.clone();
                     let sync_cb = runtime.make_sync_notifications_cb();

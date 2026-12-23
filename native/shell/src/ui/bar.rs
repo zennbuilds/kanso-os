@@ -19,6 +19,7 @@ use crate::platform::paths::RepoPaths;
 use crate::state::controls::power_profile_label;
 use crate::state::media::MediaSnapshot;
 use crate::state::notifications::NotificationServer;
+use crate::state::tray::{TrayItem, TrayService};
 use crate::state::status::{
     BatteryInfo, CenterInputs, DeviceModeState, WorkspaceGroup, center_content, network_state,
     selected_bar_workspace, workspace_groups,
@@ -36,6 +37,7 @@ use crate::ui::motion::{
 use crate::ui::popup::PopupManager;
 use crate::ui::swoosh::{BarSwoosh, GlassPillBox};
 use crate::ui::toast::ToastManager;
+use crate::ui::tray::populate_tray_box;
 use crate::ui::workspaces::Workspaces;
 
 pub const COMPACT_MONITOR_WIDTH: i32 = 1100;
@@ -272,6 +274,7 @@ pub struct BarWindow {
     media_label: InlayLabel,
     center_state: RefCell<Option<(String, String, String, bool)>>,
     companion_orb: CompanionOrb,
+    tray_box: gtk4::Box,
     cpu_button: gtk4::Button,
     cpu_label: InlayLabel,
     battery_button: gtk4::Button,
@@ -366,6 +369,8 @@ pub struct BarManager {
     pub last_status: BarStatusSnapshot,
     pub night_unavailable: Option<String>,
     pub night_supported: bool,
+    pub tray_service: Option<Rc<TrayService>>,
+    pub tray_items: Vec<TrayItem>,
 }
 
 impl BarManager {
@@ -403,6 +408,8 @@ impl BarManager {
             last_status: BarStatusSnapshot::default(),
             night_unavailable: None,
             night_supported: crate::state::night_light::is_supported(),
+            tray_service: None,
+            tray_items: Vec::new(),
         }
     }
 
@@ -995,10 +1002,23 @@ impl BarManager {
         });
         mode.0.add_controller(mode_mid);
         mode.0.set_visible(false);
-        let actions: [(&str, &gtk4::Widget); 13] = [
+        let tray_box = gtk4::Box::new(orientation, (spacing - 1).max(2));
+        tray_box.add_css_class("tray-box");
+        tray_box.set_valign(gtk4::Align::Center);
+        tray_box.set_halign(gtk4::Align::Center);
+        tray_box.set_visible(false);
+        populate_tray_box(
+            &tray_box,
+            &self.tray_items,
+            self.prefs.icon_size,
+            self.tray_service.as_ref(),
+        );
+
+        let actions: [(&str, &gtk4::Widget); 14] = [
             ("launcher", launcher_btn.upcast_ref()),
             ("workspaces", workspaces.upcast_ref()),
             ("context", center_reveal.upcast_ref()),
+            ("tray", tray_box.upcast_ref()),
             ("cpu", cpu_button.upcast_ref()),
             ("power", battery_button.upcast_ref()),
             ("awake", idle.0.upcast_ref()),
@@ -1149,6 +1169,7 @@ impl BarManager {
             media_label,
             center_state: RefCell::new(None),
             companion_orb,
+            tray_box,
             cpu_button,
             cpu_label,
             battery_button,
@@ -1522,6 +1543,26 @@ impl BarManager {
             if bar.context_only { bar.context_pill.set_opacity(1.0); }
             bar.center_reveal
                 .set_reveal_child(has_content || companion_enabled);
+        }
+    }
+
+    /// Attach the live StatusNotifierItem watcher service and sync all bar windows.
+    pub fn set_tray_service(&mut self, service: Option<Rc<TrayService>>) {
+        self.tray_service = service;
+        self.refresh_tray_all();
+    }
+
+    /// Apply updated StatusNotifierItem items to every monitor's bar window.
+    pub fn apply_tray(&mut self, items: Vec<TrayItem>) {
+        self.tray_items = items;
+        self.refresh_tray_all();
+    }
+
+    fn refresh_tray_all(&self) {
+        let icon_size = self.prefs.icon_size;
+        let svc = self.tray_service.as_ref();
+        for bar in &self.bars {
+            populate_tray_box(&bar.tray_box, &self.tray_items, icon_size, svc);
         }
     }
 

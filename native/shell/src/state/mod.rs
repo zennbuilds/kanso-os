@@ -11,4 +11,5 @@ pub mod screenshot_ocr;
 pub mod openclaw;
 pub mod status;
 pub mod task_manager;
+pub mod tray;
 pub mod switcher;
