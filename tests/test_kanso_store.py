@@ -623,6 +623,46 @@ class TestKansoStoreBackendLanes(unittest.TestCase):
             self.assertFalse((paths.home / ".local/share/Antigravity-x64").exists())
             self.assertFalse((paths.home / ".local/share/applications/antigravity.desktop").exists())
 
+    def test_upstream_antigravity_supports_renamed_antigravity_app_executable(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="kanso-upstream-243-") as tmp:
+            root = Path(tmp)
+            paths = _make_paths(root)
+
+            tar_buf = io.BytesIO()
+            with tarfile.open(fileobj=tar_buf, mode="w:gz") as tf:
+                payload = b"#!/bin/sh\necho antigravity-app\n"
+                info = tarfile.TarInfo("Antigravity-x64/antigravity-app")
+                info.size = len(payload)
+                info.mode = 0o755
+                tf.addfile(info, io.BytesIO(payload))
+            tar_bytes = tar_buf.getvalue()
+
+            manifest = (
+                "version: 2.43.0\n"
+                "files:\n"
+                "  - url: https://storage.googleapis.com/antigravity-public/antigravity-hub/2.43.0-5263520/linux-x64/Antigravity.AppImage\n"
+            ).encode("utf-8")
+            manifest_url = "https://antigravity-hub-auto-updater-974169037036.us-central1.run.app/manifest/latest-x64-linux.yml"
+            tar_url = "https://storage.googleapis.com/antigravity-public/antigravity-hub/2.43.0-5263520/linux-x64/Antigravity.tar.gz"
+
+            def _opener(url: str) -> _ChunkedResponse:
+                if url == manifest_url:
+                    return _ChunkedResponse(manifest, chunk_cap=1024)
+                if url == tar_url:
+                    return _ChunkedResponse(tar_bytes, chunk_cap=256)
+                raise AssertionError(f"Unexpected URL: {url}")
+
+            backend = backend_mod.KansoStoreBackend(paths=paths, opener=_opener, which=lambda _: None)
+            res = backend.install("antigravity:desktop")
+            self.assertTrue(res.ok)
+            exe = paths.home / ".local/share/Antigravity-x64/antigravity-app"
+            self.assertTrue(exe.is_file())
+            self.assertTrue(bool(exe.stat().st_mode & stat.S_IXUSR))
+            desktop_text = (paths.home / ".local/share/applications/antigravity.desktop").read_text(encoding="utf-8")
+            self.assertIn(f'Exec="{exe}" %F', desktop_text)
+            receipt = json.loads((paths.home / ".local/share/Antigravity-x64/receipt.json").read_text(encoding="utf-8"))
+            self.assertEqual(receipt["executable"], "antigravity-app")
+
 
 class TestKansoCliAndPackagingAssets(unittest.TestCase):
     def test_cli_subcommands_list_install_remove_update_and_store(self) -> None:
