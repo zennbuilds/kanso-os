@@ -19,5 +19,6 @@ pub mod swoosh;
 pub mod task_manager;
 pub mod thinking_orbs;
 pub mod toast;
+pub mod tray;
 pub mod workspaces;
 pub mod switcher;

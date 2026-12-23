@@ -4,6 +4,8 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+- Add a native `org.kde.StatusNotifierWatcher` System Tray (`tray` bar module) in `kanso-shell` with `com.canonical.dbusmenu` right-click popover menus, crisp ARGB pixmap and icon-theme rendering aligned with other bar icons, live `NameOwnerChanged` cleanup, and zero chrome. Placed by default at the left edge of the right bar pill (just left of `cpu`), automatically hidden when no active tray icons exist, and freely movable in Settings → Bar Actions.
+
 - Show live download size progress (`MB / MB`) in Kanso Store App Updates, Models, and background resident notifications, compute total download size (via rootless `pacman -Si`) and add opt-in `--stream` progress output in `kanso_pkg_helper.py` for Official Kanso & Arch updates (single combined progress bar), and give each Community AUR package its own progress bar, status readout, `Update` button, and cancel `×` control.
 
 - Prevent download/update disk bloat in Kanso Store and OpenClaw: automatically prune superseded OpenClaw version directories and receipt entries after a successful update, sweep orphaned crash/SIGKILL artifacts (`.install-*` under non-blocking `install.lock`, stale `.kanso-dl-*.part`, `blobs/*.incomplete`, and upstream `.staging-*`/`.backup-*` dirs older than 1 hour) on Store startup and OpenClaw install lock acquisition, remove Whisper `*.incomplete` files on non-cancel failures, and make `npm`-based CLI harness installs cancellable while removing half-installed fresh runtime directories on failure or cancellation.

@@ -927,6 +927,56 @@ pub fn dot_shell_css(
     outline: 2px solid {primary};
     outline-offset: 1px;
 }}
+.glass-shell.bar-surface .tray-box {{
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+}}
+.glass-shell.bar-surface button.tray-item-btn {{
+    padding: 2px;
+    border-radius: 999px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}}
+.glass-shell.bar-surface button.tray-item-btn:hover {{
+    background-color: alpha({fg}, .12);
+}}
+.glass-shell.bar-surface button.tray-item-btn.tray-attention {{
+    box-shadow: inset 0 -2px 0 {primary};
+}}
+popover.tray-menu-popover contents {{
+    background-color: alpha({surface}, {card_alpha:.3});
+    color: {fg};
+    border: 1px solid {hairline};
+    border-radius: 12px;
+    padding: 4px;
+}}
+.tray-menu-box {{
+    min-width: 168px;
+}}
+button.tray-menu-item {{
+    background: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    border-radius: 8px;
+    padding: 6px 10px;
+    color: {fg};
+    font-size: 13px;
+}}
+button.tray-menu-item:hover {{
+    background-color: alpha({fg}, .10);
+}}
+button.tray-menu-item:disabled {{
+    opacity: 0.45;
+}}
+separator.tray-menu-sep {{
+    background-color: {hairline};
+    min-height: 1px;
+    margin: 3px 6px;
+}}
 .glass-shell .notification-card {{
     background-color: alpha({surface}, {card_alpha:.3});
     background-image: none;

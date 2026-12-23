@@ -29,6 +29,7 @@ BAR_ACTIONS = {
     'launcher': ('Applications', 'kanso-logo-symbolic'),
     'workspaces': ('Workspaces', 'view-grid-symbolic'),
     'context': ('Window, media & companion', 'kanso-media-symbolic'),
+    'tray': ('System tray', 'application-x-executable-symbolic'),
     'cpu': ('CPU activity', 'utilities-system-monitor-symbolic'),
     'power': ('Power', 'power-profile-balanced-symbolic'),
     'awake': ('Keep awake', 'kanso-bed-symbolic'),
@@ -46,7 +47,7 @@ def bar_actions(settings):
     layout = settings['action_layout']
     if layout is not None:
         return deepcopy(layout)
-    end = ['cpu', 'power', 'awake', 'night', 'bluetooth', 'network', 'sound', 'notifications']
+    end = ['tray', 'cpu', 'power', 'awake', 'night', 'bluetooth', 'network', 'sound', 'notifications']
     end.extend(['charging_mode', 'clock'] if settings['position'] in {'left', 'right'}
                else ['clock', 'charging_mode'])
     return [['launcher', 'workspaces', *(f'custom:{i}' for i in range(len(settings['modules'])))],
