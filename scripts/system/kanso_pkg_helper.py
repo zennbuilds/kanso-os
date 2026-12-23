@@ -292,12 +292,38 @@ def _verify_and_repair_boot(
     return {"verified": len(issues) == 0, "repaired": repaired, "issues": issues}
 
 
+def _run_streaming_for_helper(
+    argv: Sequence[str],
+    stream_cb: Callable[[str], None],
+) -> subprocess.CompletedProcess[str]:
+    """Run a helper command streaming merged stdout/stderr lines while capturing full output."""
+    proc = subprocess.Popen(
+        list(argv),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+        env={**os.environ, "LC_ALL": "C"},
+    )
+    lines: list[str] = []
+    assert proc.stdout is not None
+    for raw in proc.stdout:
+        lines.append(raw)
+        clean = raw.strip()
+        if clean:
+            stream_cb(clean)
+    rc = proc.wait()
+    return subprocess.CompletedProcess(list(argv), rc, stdout="".join(lines), stderr="")
+
+
 def execute_helper(
     argv: Sequence[str],
     *,
     catalog_path: Path | None = None,
     runner: Callable[[Sequence[str]], subprocess.CompletedProcess[str]] = _default_runner,
     which: Callable[[str], str | None] = shutil.which,
+    stream_cb: Callable[[str], None] | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Parse and execute a validated privileged package helper request."""
     args = list(argv)
@@ -305,6 +331,8 @@ def execute_helper(
     if "--json" in args:
         want_json = True
         args = [tok for tok in args if tok != "--json"]
+    if "--stream" in args:
+        args = [tok for tok in args if tok != "--stream"]
 
     if not args:
         return 2, {
@@ -389,7 +417,7 @@ def execute_helper(
                 if which("systemd-run") and Path("/run/systemd/system").is_dir()
                 else pacman_argv
             )
-            proc = runner(exec_argv)
+            proc = runner(exec_argv) if not stream_cb else _run_streaming_for_helper(exec_argv, stream_cb)
         finally:
             _resume_wkd_timer(runner, wkd_paused)
 
@@ -428,9 +456,16 @@ def execute_helper(
 def main(argv: Sequence[str] | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
     want_json = "--json" in raw
-    code, payload = execute_helper(raw)
+    want_stream = "--stream" in raw
+
+    def _emit_line(line: str) -> None:
+        print(json.dumps({"event": "line", "line": line}), flush=True)
+
+    code, payload = execute_helper(raw, stream_cb=_emit_line if want_stream else None)
     payload.pop("json", None)
-    if want_json:
+    if want_stream:
+        print(json.dumps({"event": "result", "payload": payload}), flush=True)
+    elif want_json:
         print(json.dumps(payload, indent=2))
     else:
         if payload.get("ok"):

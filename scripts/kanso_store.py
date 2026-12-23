@@ -39,6 +39,7 @@ from kanso_store_backend import (  # noqa: E402
     StorePaths,
     UpstreamUpdateEntry,
     format_bytes,
+    format_size_progress,
 )
 
 APP_ID = "org.kanso_os.Store"
@@ -1091,6 +1092,9 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         self._upstream_rows: dict[str, dict[str, Any]] = {}
         self._upstream_ver_sg = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         self._upstream_action_sg = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        self._aur_rows: dict[str, dict[str, Any]] = {}
+        self._aur_ver_sg = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        self._aur_action_sg = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
         self._search_text = ""
         self._active_category = "all"
         self._aur_opt_in = False
@@ -1273,8 +1277,11 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         self._bg_notif_last_push[target_id] = now
         pct = int(round(max(0.0, min(1.0, float(state.get("fraction") or 0.0))) * 100))
         name = str(state.get("name") or target_id)
+        size_txt = format_size_progress(state.get("downloaded_bytes"), state.get("total_bytes"))
         if state.get("cancelling"):
             body = "Cancelling…"
+        elif size_txt:
+            body = size_txt
         elif state.get("status") and pct == 0:
             body = str(state["status"])
         else:
@@ -1414,11 +1421,12 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         *,
         bar_width: int = 80,
         hexpand_bar: bool = False,
+        show_size_label: bool = False,
         show_pct_label: bool = False,
         show_status_label: bool = False,
         spinner_size: int = 14,
     ) -> dict[str, Any]:
-        """Compact vector spinner + flat 4px progress bar + optional % + cancel button."""
+        """Compact vector spinner + flat 4px progress bar + optional size / % + cancel button."""
         wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         wrap.set_visible(False)
 
@@ -1434,6 +1442,14 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             bar.set_hexpand(True)
         else:
             bar.set_size_request(bar_width, -1)
+
+        size_lbl: Gtk.Label | None = None
+        if show_size_label:
+            size_lbl = Gtk.Label(label="", xalign=1)
+            size_lbl.add_css_class("progress-pct")
+            size_lbl.set_width_chars(18)
+            size_lbl.set_max_width_chars(20)
+            size_lbl.set_valign(Gtk.Align.CENTER)
 
         pct_lbl: Gtk.Label | None = None
         if show_pct_label:
@@ -1452,6 +1468,8 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
 
         row.append(spinner)
         row.append(bar)
+        if size_lbl is not None:
+            row.append(size_lbl)
         if pct_lbl is not None:
             row.append(pct_lbl)
         row.append(cancel_btn)
@@ -1469,6 +1487,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             "box": wrap,
             "spinner": spinner,
             "bar": bar,
+            "size_lbl": size_lbl,
             "pct_lbl": pct_lbl,
             "cancel_btn": cancel_btn,
             "status_lbl": status_lbl,
@@ -1491,6 +1510,8 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         prog["log_lines"] = [status_text] if status_text else []
         prog["bar"].set_fraction(0.0)
         prog["bar"].set_pulse_step(0.08)
+        if prog.get("size_lbl") is not None:
+            prog["size_lbl"].set_text("")
         if prog.get("pct_lbl") is not None:
             prog["pct_lbl"].set_text("…")
         prog["cancel_btn"].set_sensitive(True)
@@ -1515,12 +1536,19 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         *,
         fraction: float | None = None,
         status_text: str | None = None,
+        downloaded_bytes: int | None = None,
+        total_bytes: int | None = None,
     ) -> None:
         if status_text and prog["status_lbl"] is not None:
             cleaned = status_text.strip()
             if cleaned and (not prog["log_lines"] or prog["log_lines"][-1] != cleaned):
                 prog["log_lines"].append(cleaned)
                 prog["status_lbl"].set_text(self._format_log_tail(prog["log_lines"]))
+        size_txt = format_size_progress(downloaded_bytes, total_bytes)
+        if size_txt:
+            if prog.get("size_lbl") is not None:
+                prog["size_lbl"].set_text(size_txt)
+            prog["bar"].set_tooltip_text(size_txt)
         if fraction is not None and fraction > 0.0:
             clamped = max(0.0, min(1.0, fraction))
             prog["determinate"] = True
@@ -1545,6 +1573,9 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         prog["log_lines"] = []
         prog["spinner"].stop()
         prog["bar"].set_fraction(0.0)
+        prog["bar"].set_tooltip_text(None)
+        if prog.get("size_lbl") is not None:
+            prog["size_lbl"].set_text("")
         if prog.get("pct_lbl") is not None:
             prog["pct_lbl"].set_text("…")
         prog["cancel_btn"].set_sensitive(True)
@@ -2477,7 +2508,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         text_col.append(sub_lbl)
         row.append(text_col)
 
-        # Inline download progress (vector spinner + 0.0 bar + right-aligned % + cancel × icon)
+        # Inline download progress (vector spinner + 0.0 bar + size + % + cancel × icon)
         prog_box = Gtk.Box(spacing=7, valign=Gtk.Align.CENTER)
         prog_box.set_visible(False)
         spinner = _StoreSpinner(size=13, color_fn=lambda: self.palette["primary"])
@@ -2487,6 +2518,10 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         progress.set_fraction(0.0)
         progress.set_size_request(88, -1)
         progress.set_valign(Gtk.Align.CENTER)
+        size_lbl = Gtk.Label(label="", xalign=1)
+        size_lbl.add_css_class("progress-pct")
+        size_lbl.set_width_chars(18)
+        size_lbl.set_max_width_chars(20)
         pct_lbl = Gtk.Label(label="0%", xalign=1)
         pct_lbl.add_css_class("progress-pct")
         pct_lbl.set_width_chars(4)
@@ -2499,6 +2534,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         cancel_btn.connect("clicked", lambda _b, k=mid: self._cancel_download(k))
         prog_box.append(spinner)
         prog_box.append(progress)
+        prog_box.append(size_lbl)
         prog_box.append(pct_lbl)
         prog_box.append(cancel_btn)
         row.append(prog_box)
@@ -2540,6 +2576,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             "prog_box": prog_box,
             "spinner": spinner,
             "progress": progress,
+            "size_lbl": size_lbl,
             "pct_lbl": pct_lbl,
             "cancel_btn": cancel_btn,
             "del_btn": del_btn,
@@ -2955,13 +2992,21 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             self.show_toast(f"Installing {slot['name']}…", persist=True)
 
         def _on_progress(prog: DownloadProgress) -> None:
-            if prog.phase == "downloading" and prog.total_bytes:
+            if prog.phase == "downloading" and (prog.total_bytes or prog.downloaded_bytes):
                 frac = max(0.0, min(1.0, float(prog.fraction or 0.0)))
-                def _tick(f: float = frac) -> bool:
+                dl_b, tot_b = prog.downloaded_bytes, prog.total_bytes
+                def _tick(f: float = frac, d: int = dl_b, t: int | None = tot_b) -> bool:
                     state = self._active_updates.get(target_id)
                     if state is not None:
                         state["fraction"] = f
-                    self._update_inline_progress(ctrl["prog"], fraction=f)
+                        state["downloaded_bytes"] = d
+                        state["total_bytes"] = t
+                    self._update_inline_progress(
+                        ctrl["prog"],
+                        fraction=f if t else None,
+                        downloaded_bytes=d,
+                        total_bytes=t,
+                    )
                     self._push_bg_progress_notification(target_id)
                     return False
                 GLib.idle_add(_tick)
@@ -3013,8 +3058,15 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         if not row_rec["prog"]["box"].get_visible():
             self._start_inline_progress(row_rec["prog"])
         frac = float(state.get("fraction") or 0.0)
-        if frac > 0.0:
-            self._update_inline_progress(row_rec["prog"], fraction=frac)
+        dl_b = state.get("downloaded_bytes")
+        tot_b = state.get("total_bytes")
+        if frac > 0.0 or dl_b:
+            self._update_inline_progress(
+                row_rec["prog"],
+                fraction=frac if frac > 0.0 else None,
+                downloaded_bytes=dl_b,
+                total_bytes=tot_b,
+            )
         if state.get("cancelling"):
             self._mark_inline_progress_cancelling(row_rec["prog"])
 
@@ -3048,18 +3100,31 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         self.show_toast(f"Updating {slot['name']}…", persist=True)
 
         def _on_progress(prog: DownloadProgress) -> None:
-            if prog.phase == "downloading" and prog.total_bytes:
+            if prog.phase == "downloading" and (prog.total_bytes or prog.downloaded_bytes):
                 frac = max(0.0, min(1.0, float(prog.fraction or 0.0)))
-                def _tick(f: float = frac) -> bool:
+                dl_b, tot_b = prog.downloaded_bytes, prog.total_bytes
+                def _tick(f: float = frac, d: int = dl_b, t: int | None = tot_b) -> bool:
                     state = self._active_updates.get(target_id)
                     if state is None:
                         return False
                     state["fraction"] = f
-                    self._update_inline_progress(ctrl["prog"], fraction=f)
+                    state["downloaded_bytes"] = d
+                    state["total_bytes"] = t
+                    self._update_inline_progress(
+                        ctrl["prog"],
+                        fraction=f if t else None,
+                        downloaded_bytes=d,
+                        total_bytes=t,
+                    )
                     row_rec = self._upstream_rows.get(target_id)
                     if row_rec is not None:
-                        self._update_inline_progress(row_rec["prog"], fraction=f)
-                    elif extra_btn is not None:
+                        self._update_inline_progress(
+                            row_rec["prog"],
+                            fraction=f if t else None,
+                            downloaded_bytes=d,
+                            total_bytes=t,
+                        )
+                    elif extra_btn is not None and t:
                         extra_btn.set_label(f"{int(round(f * 100))}%")
                     self._push_bg_progress_notification(target_id)
                     return False
@@ -3243,7 +3308,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             hrec = self.harness_widgets.get(hid)
             if hrec is not None and sk in hrec["slots"]:
                 self._mark_inline_progress_cancelling(hrec["slots"][sk]["prog"])
-            row_rec = self._upstream_rows.get(item_id)
+            row_rec = self._upstream_rows.get(item_id) or self._aur_rows.get(item_id)
             if row_rec is not None:
                 self._mark_inline_progress_cancelling(row_rec["prog"])
         elif item_id in self.app_widgets:
@@ -3268,6 +3333,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
 
         # Reset progress strictly to 0.0 BEFORE revealing prog_box (never call pulse -> zero 100% flash!)
         rec["progress"].set_fraction(0.0)
+        rec["size_lbl"].set_text("")
         rec["pct_lbl"].set_text("0%")
         rec["cancel_btn"].set_sensitive(True)
         rec["cancel_btn"].set_tooltip_text("Cancel download")
@@ -3283,12 +3349,13 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
                     return False
                 frac = max(0.0, min(1.0, float(prog.fraction or 0.0)))
                 rec["progress"].set_fraction(frac)
+                rec["size_lbl"].set_text(format_size_progress(prog.downloaded_bytes, prog.total_bytes))
                 if prog.phase == "preparing" and prog.downloaded_bytes == 0:
                     rec["pct_lbl"].set_text("…")
                 elif prog.total_bytes and prog.total_bytes > 0:
                     rec["pct_lbl"].set_text(f"{int(round(frac * 100))}%")
                 else:
-                    rec["pct_lbl"].set_text(format_bytes(prog.downloaded_bytes))
+                    rec["pct_lbl"].set_text("")
                 return False
             GLib.idle_add(_ui)
 
@@ -3445,6 +3512,8 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             parts.append(f"{len(snap.kanso_updates)} Kanso OS")
         if snap.system_updates:
             parts.append(f"{len(snap.system_updates)} System")
+        if snap.total_download_bytes and snap.total_download_bytes > 0:
+            parts.append(format_bytes(snap.total_download_bytes))
         w["official_title"].set_text(f"{total} update{'s' if total != 1 else ''} available")
         w["official_sub"].set_text(f"{' · '.join(parts)} · {snap_note}")
         w["apply_official_btn"].set_sensitive(True)
@@ -3477,8 +3546,97 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         w["official_disclosure_btn"].set_label(f"{'▾ Hide' if revealed else '▸ Show'} {total} packages")
         w["official_disclosure_wrap"].set_visible(True)
 
+    def _sync_aur_row_state(self, pkg_name: str) -> None:
+        tid = f"aur:{pkg_name}"
+        row_rec = self._aur_rows.get(tid)
+        if row_rec is None:
+            return
+        state = self._active_updates.get(tid)
+        if state is None:
+            self._stop_inline_progress(row_rec["prog"], hide=True)
+            row_rec["upd_btn"].set_visible(True)
+            row_rec["upd_btn"].set_sensitive(True)
+            return
+        row_rec["upd_btn"].set_visible(False)
+        if not row_rec["prog"]["box"].get_visible():
+            self._start_inline_progress(row_rec["prog"])
+        frac = float(state.get("fraction") or 0.0)
+        if frac > 0.0:
+            self._update_inline_progress(row_rec["prog"], fraction=frac)
+        if state.get("status") and row_rec["prog"].get("size_lbl") is not None:
+            row_rec["prog"]["size_lbl"].set_text(str(state["status"])[:20])
+        if state.get("cancelling"):
+            self._mark_inline_progress_cancelling(row_rec["prog"])
+
+    def _update_single_aur_async(self, pkg_name: str) -> None:
+        tid = f"aur:{pkg_name}"
+        if tid in self._cancel_events:
+            return
+        cancel_ev = threading.Event()
+        self._cancel_events[tid] = cancel_ev
+        self._active_updates[tid] = {
+            "fraction": 0.0,
+            "status": "Starting…",
+            "cancelling": False,
+            "name": pkg_name,
+        }
+        self._sync_aur_row_state(pkg_name)
+        self.show_toast(f"Updating {pkg_name}…", persist=True)
+
+        def _on_status(msg: str, frac: float | None) -> None:
+            def _tick(m: str = msg, f: float | None = frac) -> bool:
+                state = self._active_updates.get(tid)
+                if state is None:
+                    return False
+                if f is not None:
+                    state["fraction"] = f
+                state["status"] = m
+                row_rec = self._aur_rows.get(tid)
+                if row_rec is not None:
+                    self._update_inline_progress(row_rec["prog"], fraction=f)
+                    if row_rec["prog"].get("size_lbl") is not None:
+                        row_rec["prog"]["size_lbl"].set_text(m[:20])
+                self._push_bg_progress_notification(tid)
+                return False
+            GLib.idle_add(_tick)
+
+        def _done(res: Any) -> None:
+            self._cancel_events.pop(tid, None)
+            self._active_updates.pop(tid, None)
+            self._sync_aur_row_state(pkg_name)
+            self.show_toast(res.message)
+            self._finish_bg_notification(tid, f"Updated {pkg_name}", res.message)
+            self.check_community_aur_async()
+
+        def _err(exc: Exception) -> None:
+            self._cancel_events.pop(tid, None)
+            self._active_updates.pop(tid, None)
+            self._sync_aur_row_state(pkg_name)
+            if isinstance(exc, DownloadCancelledError):
+                self.show_toast(f"Cancelled updating {pkg_name}")
+                self._finish_bg_notification(tid, f"Cancelled updating {pkg_name}")
+            else:
+                self.show_toast(f"AUR update failed for {pkg_name}: {exc}")
+                self._finish_bg_notification(tid, f"Could not update {pkg_name}", str(exc))
+
+        self._run_async(
+            lambda: self.backend.apply_single_aur_package(
+                pkg_name,
+                opt_in=self._aur_opt_in,
+                status_cb=_on_status,
+                cancel_event=cancel_ev,
+            ),
+            _done,
+            _err,
+        )
+
     def render_community_aur_updates(self, snap: CommunityAurUpdatesSnapshot) -> None:
         w = self.updates_widgets
+        for old_rec in self._aur_rows.values():
+            self._stop_inline_progress(old_rec["prog"], hide=True)
+            self._aur_ver_sg.remove_widget(old_rec["ver_lbl"])
+            self._aur_action_sg.remove_widget(old_rec["action_slot"])
+        self._aur_rows.clear()
         self._clear_box(w["aur_list"])
         self._available_aur_updates = {
             u.package: f"{u.old_version} → {u.new_version}" for u in snap.aur_updates
@@ -3507,14 +3665,50 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         w["apply_aur_btn"].set_sensitive(self._aur_opt_in)
         w["aur_terminal_btn"].set_visible(True)
         for pkg in snap.aur_updates:
-            row = Gtk.Box(spacing=10)
-            row.add_css_class("pkg-row")
+            tid = f"aur:{pkg.package}"
+            row = Gtk.Box(spacing=12, valign=Gtk.Align.CENTER)
+            row.add_css_class("upstream-row")
             name_lbl = Gtk.Label(label=pkg.package, xalign=0, hexpand=True)
             name_lbl.add_css_class("pkg-name")
+            name_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+            row.append(name_lbl)
+
             ver_lbl = Gtk.Label(label=f"{pkg.old_version} → {pkg.new_version}", xalign=1)
             ver_lbl.add_css_class("pkg-ver")
-            row.append(name_lbl)
+            self._aur_ver_sg.add_widget(ver_lbl)
             row.append(ver_lbl)
+
+            action_slot = Gtk.Box(spacing=0, valign=Gtk.Align.CENTER, halign=Gtk.Align.END)
+            self._aur_action_sg.add_widget(action_slot)
+
+            upd_btn = Gtk.Button(label="Update")
+            upd_btn.add_css_class("btn-update")
+            upd_btn.set_can_focus(False)
+            upd_btn.set_halign(Gtk.Align.END)
+            upd_btn.connect("clicked", lambda _b, p=pkg.package: self._update_single_aur_async(p))
+
+            prog = self._make_inline_progress(
+                lambda k=tid: self._cancel_download(k),
+                bar_width=88,
+                show_size_label=True,
+                show_pct_label=True,
+                spinner_size=13,
+            )
+            prog["box"].set_halign(Gtk.Align.END)
+
+            action_slot.append(upd_btn)
+            action_slot.append(prog["box"])
+            row.append(action_slot)
+
+            self._aur_rows[tid] = {
+                "row": row,
+                "name_lbl": name_lbl,
+                "ver_lbl": ver_lbl,
+                "action_slot": action_slot,
+                "upd_btn": upd_btn,
+                "prog": prog,
+            }
+            self._sync_aur_row_state(pkg.package)
             w["aur_list"].append(row)
 
     def render_upstream_updates(self, updates: list[UpstreamUpdateEntry]) -> None:
@@ -3566,6 +3760,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
             prog = self._make_inline_progress(
                 lambda tid=u.target_id: self._cancel_download(tid),
                 bar_width=88,
+                show_size_label=True,
                 show_pct_label=True,
                 spinner_size=13,
             )
