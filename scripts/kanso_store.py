@@ -2592,6 +2592,13 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         page.add_css_class("store-scroll-area")
 
+        # Gentle non-blocking restart prompt list (shown only for updated apps still running).
+        restart_prompts_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        restart_prompts_box.set_visible(False)
+        page.append(restart_prompts_box)
+        self._restart_prompts_box = restart_prompts_box
+        self._restart_prompts: dict[str, Gtk.Box] = {}
+
         # Card 1: Official Kanso OS & Arch System Updates
         official_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         official_card.add_css_class("updates-hero-card")
@@ -3070,6 +3077,87 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         if state.get("cancelling"):
             self._mark_inline_progress_cancelling(row_rec["prog"])
 
+    def show_restart_prompt(self, target_id: str, name: str) -> None:
+        """Show a gentle non-blocking banner offering a graceful SIGTERM restart."""
+        if target_id in self._restart_prompts:
+            return
+        row = Gtk.Box(spacing=10, valign=Gtk.Align.CENTER)
+        row.add_css_class("interactive-banner")
+        lbl = Gtk.Label(
+            label=f"{name} updated — save unsaved work, then restart when ready.",
+            xalign=0,
+            wrap=True,
+            hexpand=True,
+        )
+        lbl.add_css_class("interactive-banner-text")
+        later_btn = Gtk.Button(label="Later")
+        later_btn.add_css_class("btn-secondary")
+        later_btn.set_can_focus(False)
+        later_btn.connect("clicked", lambda _b, tid=target_id: self.dismiss_restart_prompt(tid))
+
+        restart_btn = Gtk.Button(label="Restart")
+        restart_btn.add_css_class("btn-update")
+        restart_btn.set_can_focus(False)
+        restart_btn.connect(
+            "clicked",
+            lambda _b, tid=target_id, nm=name, rb=restart_btn, lb=later_btn: self._restart_target_async(tid, nm, rb, lb),
+        )
+        row.append(lbl)
+        row.append(later_btn)
+        row.append(restart_btn)
+        self._restart_prompts[target_id] = row
+        self._restart_prompts_box.append(row)
+        self._restart_prompts_box.set_visible(True)
+
+    def dismiss_restart_prompt(self, target_id: str) -> None:
+        row = self._restart_prompts.pop(target_id, None)
+        if row is not None:
+            self._restart_prompts_box.remove(row)
+        self._restart_prompts_box.set_visible(bool(self._restart_prompts))
+
+    def _restart_target_async(
+        self,
+        target_id: str,
+        name: str,
+        restart_btn: Gtk.Button,
+        later_btn: Gtk.Button,
+    ) -> None:
+        restart_btn.set_sensitive(False)
+        later_btn.set_sensitive(False)
+        restart_btn.set_label("Restarting…")
+        self.show_toast(f"Closing {name} gracefully…", persist=True)
+
+        def _done(res: Any) -> None:
+            if res.ok:
+                self.dismiss_restart_prompt(target_id)
+                self.show_toast(res.message)
+            else:
+                restart_btn.set_sensitive(True)
+                later_btn.set_sensitive(True)
+                restart_btn.set_label("Restart")
+                self.show_toast(res.message)
+
+        def _err(exc: Exception) -> None:
+            restart_btn.set_sensitive(True)
+            later_btn.set_sensitive(True)
+            restart_btn.set_label("Restart")
+            self.show_toast(f"Could not restart {name}: {exc}")
+
+        self._run_async(lambda: self.backend.graceful_restart_target(target_id), _done, _err)
+
+    def _handle_post_update_restart(self, target_id: str, name: str, base_message: str) -> None:
+        if self.backend.is_target_running(target_id):
+            self.show_restart_prompt(target_id, name)
+            self.show_toast(f"{name} updated — save work and restart when ready.")
+            self._finish_bg_notification(
+                target_id,
+                f"Updated {name}",
+                "Save unsaved work and restart the app to use the new version.",
+            )
+        else:
+            self.show_toast(base_message)
+            self._finish_bg_notification(target_id, f"Updated {name}", base_message)
+
     def _update_harness_slot_async(
         self,
         harness_id: str,
@@ -3151,8 +3239,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
                 extra_btn.set_sensitive(True)
                 extra_btn.set_label("Update")
             self._available_upstream_updates.pop(target_id, None)
-            self.show_toast(res.message)
-            self._finish_bg_notification(target_id, f"Updated {slot['name']}", res.message)
+            self._handle_post_update_restart(target_id, slot["name"], res.message)
             self._refresh_catalog_states_async()
             if ctrl.get("is_upstream") or slot.get("managed_runtime") == "openclaw":
                 self.check_upstream_updates_async()

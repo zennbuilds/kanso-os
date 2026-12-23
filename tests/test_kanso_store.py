@@ -722,6 +722,56 @@ class TestKansoStoreBackendLanes(unittest.TestCase):
             receipt = json.loads((paths.home / ".local/share/Antigravity-x64/receipt.json").read_text(encoding="utf-8"))
             self.assertEqual(receipt["executable"], "antigravity-app")
 
+    def test_running_detection_and_graceful_restart_uses_sigterm_only(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="kanso-restart-") as tmp:
+            root = Path(tmp)
+            paths = _make_paths(root)
+            install_dir = paths.home / ".local/share/Antigravity-x64"
+            install_dir.mkdir(parents=True, exist_ok=True)
+            backup_dir = paths.home / ".local/share/.Antigravity-x64.backup-deadbeef"
+            fake_proc = root / "proc"
+            (fake_proc / "999991").mkdir(parents=True)
+            (fake_proc / "999991" / "exe").symlink_to(backup_dir / "antigravity")
+
+            launched: list[list[str]] = []
+            signals: list[tuple[int, int]] = []
+            backend = backend_mod.KansoStoreBackend(
+                paths=paths,
+                which=lambda n: f"/usr/bin/{n}" if n == "gtk-launch" else None,
+                launcher=lambda argv, _cwd: launched.append(list(argv)),
+            )
+
+            # Detects unlinked backup inode (the real Antigravity atomic-swap case!).
+            self.assertTrue(backend.is_target_running("antigravity:desktop", proc_root=fake_proc))
+            self.assertEqual(
+                backend.find_running_pids_for_dir(install_dir, proc_root=fake_proc),
+                [999991],
+            )
+
+            # Graceful restart sends SIGTERM (never SIGKILL) and does NOT relaunch if still running.
+            import signal as sig_mod
+            res_busy = backend.graceful_restart_target(
+                "antigravity:desktop",
+                wait_seconds=0.05,
+                proc_root=fake_proc,
+                killer=lambda pid, sig: signals.append((pid, sig)),
+            )
+            self.assertFalse(res_busy.ok)
+            self.assertTrue(res_busy.details.get("still_running"))
+            self.assertEqual(signals, [(999991, sig_mod.SIGTERM)])
+            self.assertEqual(launched, [])
+
+            # Once exited, relaunches cleanly.
+            (fake_proc / "999991" / "exe").unlink()
+            res_ok = backend.graceful_restart_target(
+                "antigravity:desktop",
+                wait_seconds=0.05,
+                proc_root=fake_proc,
+                killer=lambda pid, sig: signals.append((pid, sig)),
+            )
+            self.assertTrue(res_ok.ok)
+            self.assertEqual(launched, [["gtk-launch", "antigravity.desktop"]])
+
 
 class TestKansoCliAndPackagingAssets(unittest.TestCase):
     def test_cli_subcommands_list_install_remove_update_and_store(self) -> None:

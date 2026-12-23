@@ -2877,6 +2877,107 @@ class KansoStoreBackend:
 
         raise StoreError(f"{entry['name']} does not have a launchable application command.")
 
+    def _target_install_dir(self, entry: dict[str, Any]) -> Path | None:
+        raw = entry.get("install_path")
+        if not isinstance(raw, str) or not raw.strip():
+            return None
+        return _expand_user_path(raw, self.paths.home)
+
+    @staticmethod
+    def find_running_pids_for_dir(install_dir: Path, *, proc_root: Path = Path("/proc")) -> list[int]:
+        """Return PIDs executing binaries inside ``install_dir`` (or an unlinked atomic-swap backup)."""
+        if not proc_root.is_dir():
+            return []
+        cur_pid = os.getpid()
+        resolved_dir = str(install_dir.resolve()).rstrip("/") + "/"
+        backup_prefix = f"{install_dir.parent.resolve()}/.{install_dir.name}.backup-"
+        pids: list[int] = []
+        for entry in proc_root.iterdir():
+            if not entry.name.isdigit():
+                continue
+            pid = int(entry.name)
+            if pid == cur_pid:
+                continue
+            try:
+                exe = os.readlink(entry / "exe")
+            except OSError:
+                continue
+            clean = exe[:-10] if exe.endswith(" (deleted)") else exe
+            if clean.startswith(resolved_dir) or clean.startswith(backup_prefix):
+                pids.append(pid)
+        return sorted(pids)
+
+    def is_target_running(self, target_id: str, *, proc_root: Path = Path("/proc")) -> bool:
+        try:
+            entry = self.resolve_target(target_id)
+        except StoreError:
+            return False
+        install_dir = self._target_install_dir(entry)
+        if install_dir is None:
+            return False
+        return bool(self.find_running_pids_for_dir(install_dir, proc_root=proc_root))
+
+    def graceful_restart_target(
+        self,
+        target_id: str,
+        *,
+        wait_seconds: float = 10.0,
+        proc_root: Path = Path("/proc"),
+        killer: Callable[[int, int], None] = os.kill,
+    ) -> ActionResult:
+        """Send SIGTERM (never SIGKILL) to a running app and relaunch only if it exits cleanly."""
+        entry = self.resolve_target(target_id)
+        install_dir = self._target_install_dir(entry)
+        if install_dir is None:
+            self.launch(target_id)
+            return ActionResult(
+                ok=True,
+                target_id=entry["target_id"],
+                action="restart",
+                lane=entry["lane"],
+                message=f"Opened {entry['name']}.",
+            )
+        pids = self.find_running_pids_for_dir(install_dir, proc_root=proc_root)
+        if not pids:
+            self.launch(target_id)
+            return ActionResult(
+                ok=True,
+                target_id=entry["target_id"],
+                action="restart",
+                lane=entry["lane"],
+                message=f"Opened {entry['name']}.",
+            )
+        for pid in pids:
+            try:
+                killer(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                continue
+            except OSError:
+                continue
+        deadline = time.monotonic() + max(0.0, wait_seconds)
+        remaining = pids
+        while remaining and time.monotonic() < deadline:
+            time.sleep(0.15)
+            remaining = self.find_running_pids_for_dir(install_dir, proc_root=proc_root)
+        if remaining:
+            return ActionResult(
+                ok=False,
+                target_id=entry["target_id"],
+                action="restart",
+                lane=entry["lane"],
+                message=f"Save your work and reopen {entry['name']} when ready.",
+                details={"still_running": True, "pids": remaining},
+            )
+        self.launch(target_id)
+        return ActionResult(
+            ok=True,
+            target_id=entry["target_id"],
+            action="restart",
+            lane=entry["lane"],
+            message=f"Restarted {entry['name']}.",
+            details={"restarted_from_pids": pids},
+        )
+
     # ------------------------------------------------------------------
     # Updates: Strictly Separated Official (pacman) vs Community (AUR)
     # ------------------------------------------------------------------

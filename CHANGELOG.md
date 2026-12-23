@@ -4,6 +4,7 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+- Gently prompt users to restart an updated desktop app in Kanso Store when it is still running: detect live processes via exact `/proc/<pid>/exe` matching (including unlinked `.<dir>.backup-*` inodes after atomic swaps), show a non-blocking `Later` / `Restart` banner noting to save unsaved work first, and send only graceful `SIGTERM` (relaunching via `gtk-launch` only once the app exits cleanly, never `SIGKILL`).
 - Add a native `org.kde.StatusNotifierWatcher` System Tray (`tray` bar module) in `kanso-shell` with `com.canonical.dbusmenu` right-click popover menus, crisp ARGB pixmap and icon-theme rendering aligned with other bar icons, live `NameOwnerChanged` cleanup, and zero chrome. Placed by default at the left edge of the right bar pill (just left of `cpu`), automatically hidden when no active tray icons exist, and freely movable in Settings → Bar Actions.
 
 - Show live download size progress (`MB / MB`) in Kanso Store App Updates, Models, and background resident notifications, compute total download size (via rootless `pacman -Si`) and add opt-in `--stream` progress output in `kanso_pkg_helper.py` for Official Kanso & Arch updates (single combined progress bar), and give each Community AUR package its own progress bar, status readout, `Update` button, and cancel `×` control.
