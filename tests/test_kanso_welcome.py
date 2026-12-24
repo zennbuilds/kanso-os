@@ -323,12 +323,12 @@ class WiringTests(unittest.TestCase):
         self.assertNotIn("welcome", pages)
 
     def test_iso_installer_creates_marker_for_new_users(self):
-        engine = (ROOT / "packaging/iso/airootfs/usr/share/kanso-iso/kanso_installer/engine.py").read_text()
+        engine = (ROOT / "native/installer/crates/kanso-installer-core/src/engine.rs").read_text()
         self.assertIn('"onboarding-pending"', engine)
-        # Written inside user_state beside the other pre-seeded kanso state files,
-        # before the recursive chown of the new home — so ownership lands correctly.
-        marker_at = engine.index('"onboarding-pending"')
-        self.assertLess(marker_at, engine.index('"chown"', marker_at))
+        # The marker is written by seed_default_user_theme, which must run before the
+        # recursive chown of the new home so ownership lands correctly.
+        seed_call = engine.index("self.seed_default_user_theme(kb)?;")
+        self.assertLess(seed_call, engine.index('"chown", "-R"', seed_call))
 
     def test_packaged_pkgbuild_and_check_install_include_welcome(self):
         pkgbuild = (ROOT / "packaging/kanso/kanso-settings/PKGBUILD").read_text()

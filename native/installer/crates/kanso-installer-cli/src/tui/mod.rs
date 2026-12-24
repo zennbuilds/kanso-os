@@ -1168,7 +1168,11 @@ mod tests {
 
     #[test]
     fn tui_defaults_to_safe_dual_boot_on_windows_fixture() {
-        let app = test_app();
+        // Pin UEFI: containerized CI has no /sys/firmware/efi, and BIOS (correctly) yields no
+        // dual-boot plan, which made this test host-dependent.
+        let mut app = test_app();
+        app.firmware = Firmware::Uefi;
+        app.recompute_plan();
         assert_eq!(app.disk_idx, 0);
         assert_eq!(app.state.config.disk_mode, DiskMode::FreeSpace);
         assert!(app.current_plan.as_ref().is_some_and(|p| !p.wipe_disk));
