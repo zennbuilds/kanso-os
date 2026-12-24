@@ -65,6 +65,7 @@ package() {
     render_hyprshell.py \
     render_icon_theme.py \
     render_kdeglobals.py \
+    render_fastfetch.py \
     render_oh_my_posh.py \
     render_qt6ct.py \
     render_qt6ct_config.py \

@@ -14,6 +14,7 @@ MARKER="$STATE_DIR/.managed-by-kanso"
 APPEARANCE_MODE_FILE="$STATE_DIR/appearance-mode"
 LOCK_RENDERER="$SCRIPT_DIR/render_hyprlock.py"
 OMP_RENDERER="$SCRIPT_DIR/render_oh_my_posh.py"
+FASTFETCH_RENDERER="$SCRIPT_DIR/render_fastfetch.py"
 QT_RENDERER="$SCRIPT_DIR/render_qt6ct.py"
 QT_CONFIG_RENDERER="$SCRIPT_DIR/render_qt6ct_config.py"
 QT_STYLESHEET_RENDERER="$SCRIPT_DIR/render_qt6ct_stylesheet.py"
@@ -305,6 +306,7 @@ if [[ "$DRY_RUN" == true ]]; then
     printf '  Neovim palette: %s\n' "$STATE_DIR/nvim-palette.json"
     printf '  Hyprshell CSS: %s\n' "$STATE_DIR/hyprshell.css"
     printf '  Oh My Posh config: %s\n' "$STATE_DIR/oh-my-posh.json"
+    printf '  Fastfetch config: %s\n' "$STATE_DIR/fastfetch.jsonc"
     printf '  Qt6ct config: %s -> %s\n' "$QT_CONFIG_LINK" "$STATE_DIR/qt6ct.conf"
     printf '  KDE config: %s -> %s\n' "$KDE_CONFIG_LINK" "$STATE_DIR/kdeglobals"
     printf '  KDE color scheme: %s\n' "$DOLPHIN_SCHEME_PATH"
@@ -376,6 +378,10 @@ python "$LOCK_RENDERER" "$PALETTE_SOURCE" "$MODE" --state-dir "$STATE_DIR" >"$TX
 pid_lock=$!
 python "$OMP_RENDERER" "$PALETTE_SOURCE" >"$TXN_DIR/oh-my-posh.json" &
 pid_omp=$!
+python "$FASTFETCH_RENDERER" "$PALETTE_SOURCE" "$MODE" --theme "$THEME" --logo >"$TXN_DIR/fastfetch-logo.txt" &
+pid_ff_logo=$!
+python "$FASTFETCH_RENDERER" "$PALETTE_SOURCE" "$MODE" --theme "$THEME" --config >"$TXN_DIR/fastfetch.jsonc" &
+pid_ff_cfg=$!
 python "$QT_RENDERER" "$PALETTE_SOURCE" >"$TXN_DIR/qt6ct-colors.conf" &
 pid_qt=$!
 python "$QT_STYLESHEET_RENDERER" "$MODE" >"$TXN_DIR/qt6ct.css" &
@@ -403,6 +409,8 @@ printf '%s\n' "$MODE" >"$TXN_DIR/appearance-mode"
 wait "$pid_hyprshell"
 wait "$pid_lock"
 wait "$pid_omp"
+wait "$pid_ff_logo"
+wait "$pid_ff_cfg"
 wait "$pid_qt"
 wait "$pid_qtcss"
 wait "$pid_qtcfg"
@@ -418,13 +426,18 @@ path, colors, theme, mode = sys.argv[1:]
 palette = {key: value[:7] for key, value in json.loads(colors).items()}
 Path(path).write_text(json.dumps({**palette, 'theme': theme, 'mode': mode}) + '\n')
 PYNVIM
-# Every theme (including the Catppuccin ones) renders through the generated Kanso colorscheme.
-printf 'kanso-generated\n' >"$TXN_DIR/nvim-theme"
+if [[ -f "$THEME_DIR/theme.json" ]]; then
+    printf 'kanso-generated\n' >"$TXN_DIR/nvim-theme"
+else
+    printf 'catppuccin\n' >"$TXN_DIR/nvim-theme"
+fi
 printf 'This directory is managed by kanso.\n' >"$TXN_DIR/.managed-by-kanso"
 
 [[ -f "$TXN_DIR/current-wallpaper" && ! -L "$TXN_DIR/current-wallpaper" ]] || die "failed to stage a regular wallpaper file"
 [[ -s "$TXN_DIR/hyprlock.conf" && ! -L "$TXN_DIR/hyprlock.conf" ]] || die "failed to render Hyprlock theme"
 [[ -s "$TXN_DIR/oh-my-posh.json" && ! -L "$TXN_DIR/oh-my-posh.json" ]] || die "failed to render Oh My Posh theme"
+[[ -s "$TXN_DIR/fastfetch-logo.txt" && ! -L "$TXN_DIR/fastfetch-logo.txt" ]] || die "failed to render Fastfetch logo"
+[[ -s "$TXN_DIR/fastfetch.jsonc" && ! -L "$TXN_DIR/fastfetch.jsonc" ]] || die "failed to render Fastfetch config"
 [[ -s "$TXN_DIR/qt6ct-colors.conf" && ! -L "$TXN_DIR/qt6ct-colors.conf" ]] || die "failed to render qt6ct palette"
 [[ -s "$TXN_DIR/qt6ct.css" && ! -L "$TXN_DIR/qt6ct.css" ]] || die "failed to render qt6ct stylesheet"
 [[ -s "$TXN_DIR/qt6ct.conf" && ! -L "$TXN_DIR/qt6ct.conf" ]] || die "failed to render qt6ct config"
@@ -433,7 +446,7 @@ printf 'This directory is managed by kanso.\n' >"$TXN_DIR/.managed-by-kanso"
 [[ -s "$TXN_DIR/gtk-apps-theme.json" && ! -L "$TXN_DIR/gtk-apps-theme.json" ]] || die "failed to render GTK application palette"
 [[ -s "$TXN_DIR/hyprshell.css" && ! -L "$TXN_DIR/hyprshell.css" ]] || die "failed to render Hyprshell stylesheet"
 
-STATE_FILES=(.managed-by-kanso active-theme appearance-mode current-wallpaper wallpaper-source gtk-apps-theme.json hyprland-theme.lua hyprlock.conf hyprshell.css kde-colorscheme.colors kdeglobals kitty-theme.conf nvim-palette.json nvim-theme oh-my-posh.json qt6ct-colors.conf qt6ct.css qt6ct.conf)
+STATE_FILES=(.managed-by-kanso active-theme appearance-mode current-wallpaper wallpaper-source gtk-apps-theme.json hyprland-theme.lua hyprlock.conf hyprshell.css kde-colorscheme.colors kdeglobals kitty-theme.conf nvim-palette.json nvim-theme oh-my-posh.json fastfetch-logo.txt fastfetch.jsonc qt6ct-colors.conf qt6ct.css qt6ct.conf)
 if [[ "$RENDER_REFERENCE" == true ]]; then STATE_FILES+=(shortcut-reference.png); fi
 BACKUP_DIR="$TXN_DIR/previous"
 mkdir -p -- "$BACKUP_DIR"

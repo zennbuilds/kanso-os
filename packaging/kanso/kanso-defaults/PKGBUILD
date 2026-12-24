@@ -201,6 +201,18 @@ qt6_css = subprocess.check_output(
     text=True,
 )
 (state_dir / "qt6ct.css").write_text(qt6_css, encoding="utf-8")
+
+ff_logo = subprocess.check_output(
+    [sys.executable, str(src / "scripts" / "render_fastfetch.py"), str(palette_toml), "dark", "--theme", "y2k_air", "--logo"],
+    text=True,
+)
+(state_dir / "fastfetch-logo.txt").write_text(ff_logo, encoding="utf-8")
+
+ff_cfg = subprocess.check_output(
+    [sys.executable, str(src / "scripts" / "render_fastfetch.py"), str(palette_toml), "dark", "--theme", "y2k_air", "--config"],
+    text=True,
+)
+(state_dir / "fastfetch.jsonc").write_text(ff_cfg, encoding="utf-8")
 PYSKEL
 
   chmod -R u+rwX,go+rX,go-w "${pkgdir}"
