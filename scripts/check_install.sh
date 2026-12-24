@@ -89,6 +89,7 @@ if [[ $STRICT == true ]]; then
     pacman -Q "${DEVELOPMENT_PACKAGES[@]}" || { printf 'The development package manifest is not installed completely.\n' >&2; exit 1; }
     if make -C "$REPO_ROOT" material-check; then pass 'native material build and headless checks'; else fail 'native material build or headless checks'; fi
     if make -C "$REPO_ROOT" shell-check; then pass 'native Rust shell build and unit checks'; else fail 'native Rust shell build or unit checks'; fi
+    if make -C "$REPO_ROOT" installer-check; then pass 'native Rust installer tests, clippy, and builds'; else fail 'native Rust installer tests, clippy, or builds'; fi
 fi
 read_manifest "$REPO_ROOT/packages/pacman.txt" PACMAN_PACKAGES
 read_manifest "$REPO_ROOT/packages/aur.txt" AUR_PACKAGES
@@ -150,7 +151,7 @@ done
 
 if [[ $STRICT == true ]]; then
     if shellcheck --severity=error "${shell_scripts[@]}"; then pass 'ShellCheck correctness'; else fail 'ShellCheck correctness'; fi
-    ruff_targets=("$REPO_ROOT/scripts" "$REPO_ROOT/tests" "$REPO_ROOT/system/greeter" "$REPO_ROOT/packaging/iso/airootfs/usr/share/kanso-iso")
+    ruff_targets=("$REPO_ROOT/scripts" "$REPO_ROOT/tests" "$REPO_ROOT/system/greeter")
     if ruff check --no-cache --config "$REPO_ROOT/ruff.toml" "${ruff_targets[@]}"; then pass 'Ruff correctness'; else fail 'Ruff correctness'; fi
     if (cd "$REPO_ROOT" && actionlint); then pass 'GitHub Actions workflow'; else fail 'GitHub Actions workflow'; fi
     if python "$REPO_ROOT/scripts/project_metadata.py" --check; then pass 'development release metadata'; else fail 'development release metadata'; fi
@@ -230,7 +231,7 @@ if command -v python >/dev/null 2>&1; then
     else
         fail 'Settings backend and shortcut discovery'
     fi
-    py_search_dirs=("$REPO_ROOT/scripts" "$REPO_ROOT/tests" "$REPO_ROOT/system/greeter" "$REPO_ROOT/packaging/iso/airootfs/usr/share/kanso-iso")
+    py_search_dirs=("$REPO_ROOT/scripts" "$REPO_ROOT/tests" "$REPO_ROOT/system/greeter")
     while IFS= read -r -d '' python_script; do
         if python - "$python_script" <<'PY'
 import ast

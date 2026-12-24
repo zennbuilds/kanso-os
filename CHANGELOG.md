@@ -4,6 +4,9 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+### Added
+- Replace the legacy Python TUI/GUI installer with a native Rust workspace (`native/installer/`) sharing a single `kanso-installer-core` engine across the GTK4 GUI (`kanso-installer-gui`) and Ratatui TUI (`kanso-installer`), with industry-standard disk safety hardening, calm two-step install confirmation, and full UEFI/BIOS/Dual-Boot/LUKS2 VM verification.
+
 - Gently prompt users to restart an updated desktop app in Kanso Store when it is still running: detect live processes via exact `/proc/<pid>/exe` matching (including unlinked `.<dir>.backup-*` inodes after atomic swaps), show a non-blocking `Later` / `Restart` banner noting to save unsaved work first, and send only graceful `SIGTERM` (relaunching via `gtk-launch` only once the app exits cleanly, never `SIGKILL`).
 - Add a native `org.kde.StatusNotifierWatcher` System Tray (`tray` bar module) in `kanso-shell` with `com.canonical.dbusmenu` right-click popover menus, crisp ARGB pixmap and icon-theme rendering aligned with other bar icons, live `NameOwnerChanged` cleanup, and zero chrome. Placed by default at the left edge of the right bar pill (just left of `cpu`), automatically hidden when no active tray icons exist, and freely movable in Settings → Bar Actions.
 

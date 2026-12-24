@@ -2,7 +2,7 @@
 PYTHON ?= python3
 TEST ?= test_*.py
 
-.PHONY: help check check-local test wallpapers material-check shell-build shell-check version release-check cleanup
+.PHONY: help check check-local test wallpapers material-check shell-build shell-check installer-build installer-check version release-check cleanup
 help:
 	@printf '%s\n' \
 	  'Checks & metadata:' \
@@ -13,6 +13,8 @@ help:
 	  '  make material-check  Build native material probe and run headless checks' \
 	  '  make shell-build     Build native kanso-shell release binary into user cache' \
 	  '  make shell-check     Run native kanso-shell Rust unit and target checks' \
+	  '  make installer-build Build native Rust installer binaries (CLI/TUI + GTK4 GUI)' \
+	  '  make installer-check Run native Rust installer tests, clippy, and binary builds' \
 	  '  make version         Show development version and source revision' \
 	  '  make release-check   Validate version, CHANGELOG.md and settings schema' \
 	  '  make cleanup         List regenerable build caches (APPLY=1 removes; KEEP_SHELL_BINS=n)' \
@@ -50,6 +52,22 @@ shell-check:
 	if [ -n "$${CARGO_NET_OFFLINE:-}" ] || [ -d /opt/kanso-shell-vendor ]; then offline_flag="--offline"; fi; \
 	CARGO_TARGET_DIR="$$cache_dir/target" cargo test --manifest-path native/shell/Cargo.toml --locked $$offline_flag && \
 	CARGO_TARGET_DIR="$$cache_dir/target" cargo build --manifest-path native/shell/Cargo.toml --bin kanso-shell --locked $$offline_flag
+
+installer-build:
+	@cache_dir="$${XDG_CACHE_HOME:-$$HOME/.cache}/desktop-development/installer-release"; \
+	mkdir -p "$$cache_dir"; \
+	offline_flag=""; \
+	if [ -n "$${CARGO_NET_OFFLINE:-}" ] || [ -d /opt/kanso-shell-vendor ]; then offline_flag="--offline"; fi; \
+	CARGO_TARGET_DIR="$$cache_dir/target" cargo build --manifest-path native/installer/Cargo.toml --release --bins --locked $$offline_flag
+
+installer-check:
+	@cache_dir="$${XDG_CACHE_HOME:-$$HOME/.cache}/desktop-development/installer-check"; \
+	mkdir -p "$$cache_dir"; \
+	offline_flag=""; \
+	if [ -n "$${CARGO_NET_OFFLINE:-}" ] || [ -d /opt/kanso-shell-vendor ]; then offline_flag="--offline"; fi; \
+	CARGO_TARGET_DIR="$$cache_dir/target" cargo test --manifest-path native/installer/Cargo.toml --locked $$offline_flag && \
+	CARGO_TARGET_DIR="$$cache_dir/target" cargo clippy --manifest-path native/installer/Cargo.toml --all-targets --locked $$offline_flag -- -D warnings && \
+	CARGO_TARGET_DIR="$$cache_dir/target" cargo build --manifest-path native/installer/Cargo.toml --bins --locked $$offline_flag
 
 version:
 	$(PYTHON) scripts/project_metadata.py

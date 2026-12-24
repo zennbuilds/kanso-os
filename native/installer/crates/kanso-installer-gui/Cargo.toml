@@ -1,0 +1,26 @@
+[package]
+name = "kanso-installer-gui"
+description = "Native GTK4 visual installer for Kanso OS (org.kanso_os.Installer)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "kanso-installer-gui"
+path = "src/main.rs"
+
+[dependencies]
+async-channel.workspace = true
+cairo-rs.workspace = true
+gdk4.workspace = true
+gio.workspace = true
+glib.workspace = true
+gtk4.workspace = true
+kanso-installer-core.workspace = true
+pango.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -16,6 +16,11 @@ image_inputs=(
     packages/dev-arch.txt
     native/shell/Cargo.toml
     native/shell/Cargo.lock
+    native/installer/Cargo.toml
+    native/installer/Cargo.lock
+    native/installer/crates/kanso-installer-core/Cargo.toml
+    native/installer/crates/kanso-installer-cli/Cargo.toml
+    native/installer/crates/kanso-installer-gui/Cargo.toml
 )
 input_hash=$(
     cd -- "$check_dir/source"
@@ -37,7 +42,8 @@ if [[ "$cached_hash" != "$input_hash" ]]; then
 fi
 material_cache="${XDG_CACHE_HOME:-$HOME/.cache}/desktop-development/material-check"
 shell_cache="${XDG_CACHE_HOME:-$HOME/.cache}/desktop-development/shell-check"
-mkdir -p "$material_cache" "$shell_cache"
+installer_cache="${XDG_CACHE_HOME:-$HOME/.cache}/desktop-development/installer-check"
+mkdir -p "$material_cache" "$shell_cache" "$installer_cache"
 docker run --rm --network=none --read-only --cap-drop=ALL \
     --security-opt=no-new-privileges \
     --tmpfs /tmp:exec,mode=1777,size=2g \
@@ -45,8 +51,9 @@ docker run --rm --network=none --read-only --cap-drop=ALL \
     --mount "type=bind,source=$check_dir/source,target=/workspace,readonly" \
     --mount "type=bind,source=$material_cache,target=/tmp/material-cache" \
     --mount "type=bind,source=$shell_cache,target=/tmp/shell-cache" \
+    --mount "type=bind,source=$installer_cache,target=/tmp/installer-cache" \
     --workdir /workspace \
     --env HOME=/tmp/developer --env XDG_CONFIG_HOME=/tmp/developer/.config \
     --env XDG_CACHE_HOME=/tmp/developer/.cache \
     --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' \
-    "$image" bash -c 'mkdir -p "$HOME" "$XDG_CACHE_HOME/desktop-development"; ln -s /tmp/material-cache "$XDG_CACHE_HOME/desktop-development/material-check"; ln -s /tmp/shell-cache "$XDG_CACHE_HOME/desktop-development/shell-check"; xvfb-run -a -s "-screen 0 1600x1000x24" make check-local'
+    "$image" bash -c 'mkdir -p "$HOME" "$XDG_CACHE_HOME/desktop-development"; ln -s /tmp/material-cache "$XDG_CACHE_HOME/desktop-development/material-check"; ln -s /tmp/shell-cache "$XDG_CACHE_HOME/desktop-development/shell-check"; ln -s /tmp/installer-cache "$XDG_CACHE_HOME/desktop-development/installer-check"; xvfb-run -a -s "-screen 0 1600x1000x24" make check-local'

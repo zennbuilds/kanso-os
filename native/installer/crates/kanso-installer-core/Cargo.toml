@@ -1,0 +1,20 @@
+[package]
+name = "kanso-installer-core"
+description = "Shared storage, safety, Limine, cidata, and installation engine for Kanso OS"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+chrono.workspace = true
+chrono-tz.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+toml.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

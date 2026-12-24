@@ -12,16 +12,21 @@ RUN pacman -Syu --noconfirm --needed \
         archiso \
         btrfs-progs \
         ca-certificates \
+        cargo \
         curl \
         dosfstools \
         e2fsprogs \
         efibootmgr \
+        gcc \
+        gtk4 \
         jq \
         limine \
         mkinitcpio \
         pacman-contrib \
+        pkgconf \
         python \
         rsync \
+        rust \
         squashfs-tools \
         systemd-ukify \
         util-linux \
