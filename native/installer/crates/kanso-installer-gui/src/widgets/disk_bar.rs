@@ -238,7 +238,7 @@ impl DiskBarView {
 
         self.legend.set_visible(!order.is_empty());
         let cp = &self.palette;
-        for (kind, mib) in order.into_iter().zip(totals.into_iter()) {
+        for (kind, mib) in order.into_iter().zip(totals) {
             let item = GtkBox::new(Orientation::Horizontal, 6);
             item.set_valign(Align::Center);
 
@@ -310,7 +310,7 @@ fn layout_segments(
     }
     let mut out = Vec::with_capacity(segments.len());
     let mut x = 0.0;
-    for (seg, seg_w) in segments.iter().zip(widths.into_iter()) {
+    for (seg, seg_w) in segments.iter().zip(widths) {
         out.push((x, x + seg_w, seg.clone()));
         x += seg_w + gap;
     }
