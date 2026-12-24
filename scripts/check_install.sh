@@ -279,6 +279,8 @@ PY
             [[ "$mode" == light ]] && palette_asset="$REPO_ROOT/themes/$theme/palette-light.toml"
             if python "$REPO_ROOT/scripts/render_hyprlock.py" "$palette_asset" "$mode" >/dev/null && \
                 python "$REPO_ROOT/scripts/render_oh_my_posh.py" "$palette_asset" >/dev/null && \
+                python "$REPO_ROOT/scripts/render_fastfetch.py" "$palette_asset" "$mode" --theme "$theme" --logo >/dev/null && \
+                python "$REPO_ROOT/scripts/render_fastfetch.py" "$palette_asset" "$mode" --theme "$theme" --config >/dev/null && \
                 python "$REPO_ROOT/scripts/render_qt6ct.py" "$palette_asset" >/dev/null && \
                 python "$REPO_ROOT/scripts/render_qt6ct_stylesheet.py" "$mode" >/dev/null && \
                 python "$REPO_ROOT/scripts/render_qt6ct_config.py" "/tmp/kanso-state" "$mode" >/dev/null && \

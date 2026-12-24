@@ -123,6 +123,24 @@ fi
 alias fsend="croc send"
 alias fsendlocal="croc send --local"
 
+# Use the active theme- and mode-aware Kanso fastfetch config when invoked without arguments.
+# Automatically hide the side logo in narrow terminals (< 92 cols) so the spec card never wraps.
+if (( $+commands[fastfetch] )); then
+  fastfetch() {
+    local _kanso_ff="${XDG_STATE_HOME:-$HOME/.local/state}/kanso/fastfetch.jsonc"
+    if (( $# == 0 )) && [[ -r $_kanso_ff ]]; then
+      local _cols="${COLUMNS:-$(tput cols 2>/dev/null || echo 120)}"
+      if (( _cols < 92 )); then
+        command fastfetch --config "$_kanso_ff" --logo-type none
+      else
+        command fastfetch --config "$_kanso_ff"
+      fi
+    else
+      command fastfetch "$@"
+    fi
+  }
+fi
+
 # Zsh Syntax Highlighting (Must be sourced at the VERY end of .zshrc)
 ZSH_HIGHLIGHT_HIGHLIGHTERS=(main brackets)
 typeset -A ZSH_HIGHLIGHT_STYLES

@@ -4,9 +4,6 @@
     "logo": {
         "type": "file",
         "source": "~/.config/fastfetch/kanso-ascii.txt",
-        "color": {
-            "1": "cyan"
-        },
         "padding": {
             "top": 1,
             "left": 2,
@@ -14,73 +11,112 @@
         }
     },
     "display": {
-        "separator": "  ",
-        "key": {
-            "width": 10
-        },
+        "separator": "",
+        "brightColor": false,
+        "constants": [
+            "\u001b[38;2;117;140;160m│\u001b[56C│\u001b[56D\u001b[0;1;38;2;98;214;245m "
+        ],
         "color": {
-            "keys": "cyan",
-            "title": "cyan",
-            "separator": "bright_black"
+            "keys": "38;2;98;214;245",
+            "title": "38;2;98;214;245",
+            "output": "38;2;244;250;255",
+            "separator": "38;2;117;140;160"
+        },
+        "bar": {
+            "char": {
+                "elapsed": "━",
+                "total": "─"
+            },
+            "border": {
+                "left": "",
+                "right": ""
+            },
+            "width": 8,
+            "color": {
+                "elapsed": "38;2;98;214;245",
+                "total": "38;2;117;140;160"
+            }
+        },
+        "percent": {
+            "type": 3,
+            "color": {
+                "green": "38;2;178;206;226",
+                "yellow": "38;2;251;211;141",
+                "red": "38;2;255;117;136"
+            }
         }
     },
     "modules": [
         {
             "type": "title",
-            "format": "{user-name-colored}@{host-name-colored}"
+            "format": " {user-name-colored}{#38;2;178;206;226}@{#38;2;98;214;245}{host-name-colored}{#}"
         },
         {
-            "type": "separator",
-            "string": "─"
+            "type": "custom",
+            "format": "{#38;2;117;140;160}╭─ {#38;2;178;206;226}system {#38;2;117;140;160}───────────────────────────────────────────────╮{#}"
         },
         {
             "type": "os",
-            "key": "OS",
-            "format": "Kanso OS {arch}"
-        },
-        {
-            "type": "kernel",
-            "key": "Kernel",
-            "format": "{release}"
+            "key": "{$1}󰌢  OS        ",
+            "format": "{#38;2;244;250;255}Kanso OS {#38;2;178;206;226}({arch}){#}"
         },
         {
             "type": "wm",
-            "key": "WM"
+            "key": "{$1}󰖲  WM        ",
+            "format": "{#38;2;244;250;255}{pretty-name}{?protocol-name} {#38;2;178;206;226}({protocol-name}){#}{?}"
         },
         {
-            "type": "packages",
-            "key": "Packages"
+            "type": "custom",
+            "key": "{$1}󰏘  Theme     ",
+            "format": "{#38;2;244;250;255}Y2K Air {#38;2;178;206;226}(Dark){#}"
         },
         {
             "type": "shell",
-            "key": "Shell"
+            "key": "{$1}󰆍  Shell     ",
+            "format": "{#38;2;244;250;255}{pretty-name} {#38;2;178;206;226}{version}{#}"
         },
         {
             "type": "terminal",
-            "key": "Terminal"
+            "key": "{$1}󰞷  Terminal  ",
+            "format": "{#38;2;244;250;255}{pretty-name}"
+        },
+        {
+            "type": "packages",
+            "key": "{$1}󰏖  Packages  "
+        },
+        {
+            "type": "custom",
+            "format": "{#38;2;117;140;160}├─ {#38;2;178;206;226}hardware {#38;2;117;140;160}─────────────────────────────────────────────┤{#}"
         },
         {
             "type": "cpu",
-            "key": "CPU",
-            "format": "{name}"
+            "key": "{$1}  CPU       ",
+            "format": "{#38;2;244;250;255}{name}"
         },
         {
             "type": "gpu",
-            "key": "GPU",
-            "format": "{name}"
+            "key": "{$1}󰢮  GPU       ",
+            "format": "{#38;2;244;250;255}{name}"
         },
         {
             "type": "memory",
-            "key": "Memory"
+            "key": "{$1}󰍛  Memory    ",
+            "format": "{#38;2;244;250;255}{used} {#38;2;178;206;226}/{#38;2;244;250;255} {total}  {percentage-bar} {percentage}"
         },
         {
             "type": "disk",
-            "key": "Disk",
-            "folders": "/"
+            "key": "{$1}󰋊  Disk      ",
+            "folders": "/",
+            "format": "{#38;2;244;250;255}{size-used} {#38;2;178;206;226}/{#38;2;244;250;255} {size-total}  {size-percentage-bar} {size-percentage}"
         },
         {
             "type": "uptime",
-            "key": "Uptime"
+            "key": "{$1}󰅐  Uptime    ",
+            "format": "{#38;2;244;250;255}{?days}{days}d {?}{?hours}{hours}h {?}{minutes}m"
+        },
+        {
+            "type": "custom",
+            "format": "{#38;2;117;140;160}╰───────────────────────────────────────── {#38;2;98;214;245}● {#38;2;99;179;237}● {#38;2;104;211;145}● {#38;2;251;211;141}● {#38;2;255;117;136}● {#38;2;244;250;255}● {#38;2;117;140;160}──╯{#}"
         }
     ]
 }

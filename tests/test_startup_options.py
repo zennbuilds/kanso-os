@@ -130,12 +130,92 @@ class StartupTests(unittest.TestCase):
         self.assertTrue((REPO / "assets/brand/kanso-ascii.txt").is_file())
         self.assertTrue((REPO / "assets/shell/icons/kanso-logo-symbolic.svg").is_file())
         self.assertTrue((REPO / "configs/fastfetch/.config/fastfetch/kanso-ascii.txt").is_file())
+        ff_logo = (REPO / "configs/fastfetch/.config/fastfetch/kanso-ascii.txt").read_text(encoding="utf-8")
+        self.assertFalse(ff_logo.endswith("\n"))
+        self.assertEqual(len(ff_logo.split("\n")), 14)
+        self.assertIn("\x1b[1;38;2;244;250;255m", ff_logo)
+        self.assertIn("█", ff_logo)
         raw_ff = (REPO / "configs/fastfetch/.config/fastfetch/config.jsonc").read_text(encoding="utf-8")
         self.assertNotIn("by Bina", raw_ff)
         self.assertIn("~/.config/fastfetch/kanso-ascii.txt", raw_ff)
         self.assertIn('"type": "file"', raw_ff)
+        self.assertIn('"top": 1', raw_ff)
+        self.assertIn("╭", raw_ff)
+        self.assertIn("├", raw_ff)
+        self.assertIn("╰", raw_ff)
+        self.assertIn("system", raw_ff)
+        self.assertIn("hardware", raw_ff)
+        self.assertIn("●", raw_ff)
+        self.assertIn("Theme", raw_ff)
         self.assertIn("Kanso OS", raw_ff)
+        self.assertIn("", raw_ff)
+        self.assertNotIn('"type": "kernel"', raw_ff)
         self.assertNotIn('"type": "colors"', raw_ff)
+        self.assertNotIn("bright_black", raw_ff)
+        self.assertNotIn("{#90}", raw_ff)
+        parsed_ff = json.loads("\n".join(line for line in raw_ff.splitlines() if not line.lstrip().startswith("//")))
+        self.assertEqual(len(parsed_ff["modules"]), 15)
+
+    def test_render_fastfetch_theme_and_mode_aware(self):
+        import re
+        import subprocess
+        import sys
+        import tomllib
+
+        renderer = REPO / "scripts/render_fastfetch.py"
+        sys.path.insert(0, str(REPO / "scripts"))
+        from render_fastfetch import contrast_ratio, hex_to_rgb
+
+        themes = ("y2k_air", "dot_mono", "dot_spectrum", "sea_glass", "catppuccin_mocha")
+        rgb_re = re.compile(r"38;2;(\d+);(\d+);(\d+)m")
+        for theme in themes:
+            dark_toml = REPO / "themes" / theme / "palette.toml"
+            light_toml = REPO / "themes" / theme / "palette-light.toml"
+            dark_logo = subprocess.check_output(
+                [sys.executable, str(renderer), str(dark_toml), "dark", "--theme", theme, "--logo"],
+                text=True,
+            )
+            light_logo = subprocess.check_output(
+                [sys.executable, str(renderer), str(light_toml), "light", "--theme", theme, "--logo"],
+                text=True,
+            )
+            self.assertFalse(dark_logo.endswith("\n"))
+            self.assertFalse(light_logo.endswith("\n"))
+            self.assertEqual(len(dark_logo.split("\n")), 14)
+            self.assertEqual(len(light_logo.split("\n")), 14)
+            self.assertNotEqual(dark_logo, light_logo)
+
+            # Verify light mode top logo color and dark mode bottom logo color stay crisp.
+            light_pal = tomllib.loads(light_toml.read_text(encoding="utf-8"))["styling"]["palette"]
+            top_match = rgb_re.search(light_logo.split("\n")[0])
+            self.assertIsNotNone(top_match)
+            top_rgb = tuple(int(c) for c in top_match.groups())
+            self.assertGreaterEqual(contrast_ratio(top_rgb, hex_to_rgb(light_pal["bg"])), 3.6)
+
+            dark_pal = tomllib.loads(dark_toml.read_text(encoding="utf-8"))["styling"]["palette"]
+            bot_match = rgb_re.search(dark_logo.split("\n")[-1])
+            self.assertIsNotNone(bot_match)
+            bot_rgb = tuple(int(c) for c in bot_match.groups())
+            self.assertGreaterEqual(contrast_ratio(bot_rgb, hex_to_rgb(dark_pal["bg"])), 2.4)
+
+            for mode, toml_path, label in (("dark", dark_toml, "(Dark)"), ("light", light_toml, "(Light)")):
+                raw_cfg = subprocess.check_output(
+                    [sys.executable, str(renderer), str(toml_path), mode, "--theme", theme, "--config"],
+                    text=True,
+                )
+                self.assertNotIn("bright_black", raw_cfg)
+                self.assertNotIn("{#90}", raw_cfg)
+                self.assertNotIn("{{", raw_cfg)
+                cfg = json.loads("\n".join(l for l in raw_cfg.splitlines() if not l.lstrip().startswith("//")))
+                self.assertEqual(len(cfg["modules"]), 15)
+                self.assertEqual(cfg["logo"]["padding"]["top"], 1)
+                theme_mod = next(m for m in cfg["modules"] if "Theme" in m.get("key", ""))
+                self.assertIn(label, theme_mod["format"])
+                self.assertNotIn("·", theme_mod["format"])
+                for mod_type in ("memory", "disk"):
+                    mod = next(m for m in cfg["modules"] if m["type"] == mod_type)
+                    self.assertNotIn("/{#}", mod["format"])
+                    self.assertIn("/{#38;2;", mod["format"])
 
     def test_direct_idle_hibernation_replaces_suspend_timer(self):
         with tempfile.TemporaryDirectory() as temporary:
