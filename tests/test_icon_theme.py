@@ -338,6 +338,22 @@ class IconThemeTests(unittest.TestCase):
             self.assertFalse((out / 'scalable/status').exists())
             self.assertNotIn('scalable/status', (out / 'index.theme').read_text(encoding='utf-8'))
 
+    def test_dot_spectrum_shell_icons_use_per_icon_hues_and_moon_has_no_speck(self):
+        palette = self.spec_doc['palettes']['dark']
+        moon = (ROOT / 'assets/icons/kanso-dot-src/shell/moon.svg').read_text(encoding='utf-8')
+        self.assertNotIn('<circle', moon)
+        colors = {}
+        for role in ('iris', 'sky', 'mint', 'coral', 'butter', 'neutral'):
+            tokens = rit.derive_icon_tokens(
+                mode='match_theme', appearance='dark', theme_id='dot_spectrum',
+                palette=palette, spectrum_role=role, is_shell=True,
+            )
+            colors[role] = tokens['LAYER_3']
+        self.assertEqual(len(set(colors.values())), 6)
+        self.assertEqual(colors['neutral'], palette['fg'])
+        self.assertNotEqual(colors['iris'], palette['fg'])
+        self.assertNotEqual(colors['butter'], palette['fg'])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -261,7 +261,11 @@ def derive_icon_tokens(
                 'PLATE_RIM': role_hex,
                 'LAYER_1': _mix_hex(plate_bg, role_hex, 0.35),
                 'LAYER_2': _mix_hex(palette.get('fg-muted', '#a7abbc'), role_hex, 0.55),
-                'LAYER_3': role_hex if spectrum_role in {'mint', 'sky', 'coral'} else palette.get('fg', '#f5f6fa'),
+                # Every shell glyph wears its own spectrum hue (the Hyprland border colors), softened toward
+                # the muted ink so the bar stays calm instead of mixing white, blue and coral icons.
+                'LAYER_3': palette.get('fg', '#f5f6fa')
+                if spectrum_role == 'neutral'
+                else _mix_hex(role_hex, palette.get('fg-muted', '#a7abbc'), 0.2),
                 'ACCENT': palette.get('red', '#ff9494' if appearance == 'dark' else '#c43e52'),
             }
         if appearance == 'dark':
@@ -736,6 +740,8 @@ def compile_icon_theme(
                     continue
 
             role = entry.get('spectrum_role')
+            if is_shell and entry.get('name', '').startswith(('battery', 'charge')):
+                role = 'neutral'  # battery glyphs stay white like the clock
             src_svg = src_dir / category / f'{name}.svg'
             template = src_svg.read_text(encoding='utf-8')
 
