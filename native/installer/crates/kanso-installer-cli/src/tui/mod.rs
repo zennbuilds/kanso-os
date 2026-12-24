@@ -1044,11 +1044,9 @@ impl TuiApp {
                 self.state.confirmed_destructive = !self.state.confirmed_destructive;
                 self.save();
             }
-            KeyCode::Enter => {
-                if self.state.confirmed_destructive {
-                    self.confirm_modal_open = true;
-                    self.confirm_modal_yes = false;
-                }
+            KeyCode::Enter if self.state.confirmed_destructive => {
+                self.confirm_modal_open = true;
+                self.confirm_modal_yes = false;
             }
             _ => {}
         }
