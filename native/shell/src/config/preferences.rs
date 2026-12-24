@@ -530,7 +530,7 @@ impl ShellPreferences {
         let mut start = vec!["launcher".to_owned(), "workspaces".to_owned()];
         start.extend((0..self.modules.len()).map(|index| format!("custom:{index}")));
         let mut end = [
-            "tray", "cpu", "power", "awake", "night", "bluetooth", "network", "sound", "notifications",
+            "power", "cpu", "awake", "night", "bluetooth", "network", "sound", "notifications", "tray",
         ].map(str::to_owned).to_vec();
         let last = if position.is_vertical() {
             ["charging_mode", "clock"]
@@ -821,7 +821,8 @@ mod tests {
         assert!(prefs.shows_on_display("eDP-1"));
         assert!(!prefs.shows_on_display("HDMI-A-1"));
         assert!(ShellPreferences::default().shows_on_display("DP-1"));
-        assert_eq!(&prefs.bar_actions_at(BarPosition::Left)[2][..2], ["tray", "cpu"]);
+        assert_eq!(&prefs.bar_actions_at(BarPosition::Left)[2][..2], ["power", "cpu"]);
+        assert_eq!(&prefs.bar_actions_at(BarPosition::Left)[2][7..9], ["notifications", "tray"]);
         assert_eq!(&prefs.bar_actions_at(BarPosition::Left)[2][9..], ["charging_mode", "clock"]);
     }
 
