@@ -251,8 +251,18 @@ if [[ -n "${ROOT_IMAGE_SIZE_MIB}" ]]; then
 fi
 
 if [[ "${SKIP_ROOT_IMAGE}" -eq 0 ]]; then
+  INSTALLER_BIN_DIR="${STAGE_DIR}/installer-bin"
+  mkdir -p "${INSTALLER_BIN_DIR}"
+  cargo build --release --locked \
+    --manifest-path "${REPO_ROOT}/native/installer/Cargo.toml" \
+    --target-dir "${STAGE_DIR}/installer-target" \
+    --bins
+  install -Dm755 "${STAGE_DIR}/installer-target/release/kanso-installer" "${INSTALLER_BIN_DIR}/kanso-installer"
+  install -Dm755 "${STAGE_DIR}/installer-target/release/kanso-installer-gui" "${INSTALLER_BIN_DIR}/kanso-installer-gui"
+
   bash "${SCRIPT_DIR}/build-root-image.sh" \
     --output-dir "${STAGE_DIR}" \
+    --installer-bin-dir "${INSTALLER_BIN_DIR}" \
     "${local_repo_args[@]}" \
     "${root_image_args[@]}" \
     --repo-url "${REPO_URL}"
@@ -281,6 +291,17 @@ rsync -a --exclude='builder' "${ISO_DIR}/" "${PROFILE_WORK}/"
 # Only the prebuilt root consumes Kanso packages. The live installer
 # profile itself uses Arch packages and has no Kanso signing key yet.
 awk '/^\[/{skip=($0=="[kanso]")} !skip' "${ISO_DIR}/pacman.conf" > "${PROFILE_WORK}/pacman.conf"
+
+# Stage compiled Rust kanso-installer (CLI/TUI, zero GTK4 linkage) into airootfs.
+if [[ -f "${STAGE_DIR}/installer-bin/kanso-installer" ]]; then
+  install -Dm755 "${STAGE_DIR}/installer-bin/kanso-installer" "${PROFILE_WORK}/airootfs/usr/local/bin/kanso-installer"
+else
+  cargo build --release --locked \
+    --manifest-path "${REPO_ROOT}/native/installer/Cargo.toml" \
+    --target-dir "${STAGE_DIR}/installer-target" \
+    -p kanso-installer-cli
+  install -Dm755 "${STAGE_DIR}/installer-target/release/kanso-installer" "${PROFILE_WORK}/airootfs/usr/local/bin/kanso-installer"
+fi
 
 # Stage kanso-root.sfs, kanso-try.sfs, and offline-mirror inside airootfs/opt/kanso-iso/.
 ISO_PAYLOAD="${PROFILE_WORK}/airootfs/opt/kanso-iso"

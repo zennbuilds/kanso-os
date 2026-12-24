@@ -18,4 +18,5 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 native/shell/target/
+native/installer/target/
 .DS_Store

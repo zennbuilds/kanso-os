@@ -9,6 +9,7 @@ ISO_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd -- "${ISO_DIR}/../.." && pwd)"
 
 OUTPUT_DIR="${REPO_ROOT}/dist/iso-stage"
+INSTALLER_BIN_DIR=""
 LOCAL_REPO=""
 REPO_URL="https://raw.githubusercontent.com/zennbuilds/kanso-os/main/x86_64"
 IMAGE_SIZE_MIB=12288
@@ -22,8 +23,9 @@ Build the pre-installed Kanso OS Btrfs root SquashFS (kanso-root.sfs) and
 Try-Live RAM overlay (kanso-try.sfs) directly from [kanso] pacman packages.
 
 Options:
-  --output-dir <dir>    Directory for kanso-root.sfs, kanso-try.sfs, and manifests
-  --local-repo <dir>    Use a local [kanso] repository directory (dev builds)
+  --output-dir <dir>         Directory for kanso-root.sfs, kanso-try.sfs, and manifests
+  --installer-bin-dir <dir>  Prebuilt Rust installer binaries (kanso-installer, kanso-installer-gui)
+  --local-repo <dir>         Use a local [kanso] repository directory (dev builds)
   --repo-url <url>      Public [kanso] repository URL (default: https://raw.githubusercontent.com/zennbuilds/kanso-os/main/x86_64)
   --size-mib <int>      Temporary Btrfs staging image size in MiB (default: 12288)
   --dry-run             Validate inputs and print build plan without modifying disks
@@ -33,8 +35,9 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --output-dir) OUTPUT_DIR="$2"; shift 2 ;;
-    --local-repo) LOCAL_REPO="$2"; shift 2 ;;
+    --output-dir)        OUTPUT_DIR="$2"; shift 2 ;;
+    --installer-bin-dir) INSTALLER_BIN_DIR="$2"; shift 2 ;;
+    --local-repo)        LOCAL_REPO="$2"; shift 2 ;;
     --repo-url)   REPO_URL="$2"; shift 2 ;;
     --size-mib)   IMAGE_SIZE_MIB="$2"; shift 2 ;;
     --dry-run)    DRY_RUN=1; shift ;;
@@ -135,9 +138,12 @@ LOOP_DEV=""
 MNT_TOP="${WORK_DIR}/mnt-top"
 MNT_ROOT="${WORK_DIR}/mnt-root"
 TRY_ROOT="${WORK_DIR}/try-overlay"
+TRY_WORK="${WORK_DIR}/try-work"
+TRY_MNT="${WORK_DIR}/try-mnt"
 
 cleanup() {
   set +e
+  if mountpoint -q "${TRY_MNT}" 2>/dev/null; then umount -R "${TRY_MNT}" 2>/dev/null || umount -Rl "${TRY_MNT}"; fi
   if mountpoint -q "${MNT_ROOT}/var/cache/pacman/pkg" 2>/dev/null; then umount "${MNT_ROOT}/var/cache/pacman/pkg" 2>/dev/null || umount -l "${MNT_ROOT}/var/cache/pacman/pkg"; fi
   if mountpoint -q "${MNT_ROOT}/var/log" 2>/dev/null; then umount "${MNT_ROOT}/var/log" 2>/dev/null || umount -l "${MNT_ROOT}/var/log"; fi
   if mountpoint -q "${MNT_ROOT}/home" 2>/dev/null; then umount "${MNT_ROOT}/home" 2>/dev/null || umount -l "${MNT_ROOT}/home"; fi
@@ -333,6 +339,49 @@ mksquashfs "${MNT_TOP}/@" "${OUTPUT_DIR}/kanso-root.sfs" \
 (cd -- "${OUTPUT_DIR}" && sha256sum kanso-root.sfs > kanso-root.sfs.sha256)
 
 # Build kanso-try.sfs live RAM overlay for "Try Kanso Live" (tmpfs soft-reboot without touching drives).
+# Install live-desktop installer runtime tools strictly into the overlay layer so kanso-root.sfs
+# (and installed systems) stay completely free of installer binaries and tools.
+TRY_INSTALLER_PACKAGES=(
+  arch-install-scripts
+  gptfdisk
+  parted
+  pciutils
+  squashfs-tools
+)
+mkdir -p "${TRY_ROOT}" "${TRY_WORK}" "${TRY_MNT}"
+mount -t overlay overlay \
+  -o "lowerdir=${MNT_TOP}/@factory,upperdir=${TRY_ROOT},workdir=${TRY_WORK}" \
+  "${TRY_MNT}"
+try_pacman_ok=0
+for attempt in 1 2 3; do
+  if env TMPDIR=/tmp pacman \
+    --root "${TRY_MNT}" \
+    --config "${PACMAN_CONF}" \
+    --gpgdir /etc/pacman.d/gnupg \
+    -Sy --noconfirm --needed "${TRY_INSTALLER_PACKAGES[@]}"; then
+    try_pacman_ok=1
+    break
+  fi
+  if (( attempt < 3 )); then
+    echo "WARN: try-overlay pacman attempt ${attempt}/3 failed; retrying in 5s..." >&2
+    sleep 5
+  fi
+done
+if (( try_pacman_ok == 0 )); then
+  echo "ERROR: failed to install live-desktop installer dependencies into kanso-try.sfs." >&2
+  exit 1
+fi
+umount "${TRY_MNT}"
+rm -rf \
+  "${TRY_ROOT}/var/cache/pacman" \
+  "${TRY_ROOT}/var/lib/pacman" \
+  "${TRY_ROOT}/var/log" \
+  "${TRY_ROOT}/etc/pacman.d" \
+  "${TRY_ROOT}/tmp" \
+  "${TRY_ROOT}/var/tmp"
+find "${TRY_ROOT}" -type c -delete 2>/dev/null || true
+find "${TRY_ROOT}" -depth -type d -empty -delete 2>/dev/null || true
+
 mkdir -p \
   "${TRY_ROOT}/etc/greetd" \
   "${TRY_ROOT}/etc/sudoers.d" \
@@ -352,11 +401,29 @@ chmod 0755 \
   "${TRY_ROOT}/usr/local/share/applications" \
   "${TRY_ROOT}/usr/share"
 
-# Stage installer binaries & Python module so "Install Kanso OS" works inside the soft-rebooted live desktop.
-for bin_name in kanso-installer kanso-hardware-detect kanso-limine-snapshots; do
+# Stage compiled Rust installer binaries (CLI/TUI + native GTK4 GUI) so
+# "Install Kanso OS" runs natively inside the soft-rebooted live desktop with zero TUI remnants.
+if [[ -z "${INSTALLER_BIN_DIR}" ]]; then
+  INSTALLER_CARGO_TARGET="${WORK_DIR}/installer-target"
+  INSTALLER_BIN_DIR="${WORK_DIR}/installer-bin"
+  mkdir -p "${INSTALLER_BIN_DIR}"
+  cargo build --release --locked \
+    --manifest-path "${REPO_ROOT}/native/installer/Cargo.toml" \
+    --target-dir "${INSTALLER_CARGO_TARGET}" \
+    --bins
+  install -Dm755 "${INSTALLER_CARGO_TARGET}/release/kanso-installer" "${INSTALLER_BIN_DIR}/kanso-installer"
+  install -Dm755 "${INSTALLER_CARGO_TARGET}/release/kanso-installer-gui" "${INSTALLER_BIN_DIR}/kanso-installer-gui"
+fi
+for bin_name in kanso-installer kanso-installer-gui; do
+  if [[ ! -f "${INSTALLER_BIN_DIR}/${bin_name}" ]]; then
+    echo "ERROR: Missing compiled installer binary: ${INSTALLER_BIN_DIR}/${bin_name}" >&2
+    exit 1
+  fi
+  install -Dm755 "${INSTALLER_BIN_DIR}/${bin_name}" "${TRY_ROOT}/usr/local/bin/${bin_name}"
+done
+for bin_name in kanso-hardware-detect kanso-limine-snapshots; do
   install -Dm755 "${ISO_DIR}/airootfs/usr/local/bin/${bin_name}" "${TRY_ROOT}/usr/local/bin/${bin_name}"
 done
-cp -a "${ISO_DIR}/airootfs/usr/share/kanso-iso" "${TRY_ROOT}/usr/share/kanso-iso"
 
 cat > "${TRY_ROOT}/etc/kanso/live-session" <<'EOF'
 KANSO_LIVE_SESSION=1
@@ -386,11 +453,13 @@ cat > "${TRY_ROOT}/usr/local/share/applications/org.kanso_os.LiveInstall.desktop
 [Desktop Entry]
 Type=Application
 Name=Install Kanso OS
-Comment=Launch the Kanso OS Offline Installer
-Exec=kitty --title "Install Kanso OS" bash -c 'sudo /usr/local/bin/kanso-installer; if [ -f /run/kanso-installer/reboot-requested ]; then sudo systemctl reboot; fi'
+GenericName=OS Installer
+Comment=Install Kanso OS to your drive
+Exec=/usr/local/bin/kanso-installer-gui
 Icon=kanso
 Terminal=false
-Categories=System;
+Categories=System;Settings;
+StartupWMClass=org.kanso_os.Installer
 EOF
 
 mksquashfs "${TRY_ROOT}" "${OUTPUT_DIR}/kanso-try.sfs" \

@@ -217,11 +217,14 @@ xkb_layout = sys.argv[3] or "us"
 state = home / ".local" / "state" / "kanso"
 theme_dir = nextroot / "usr" / "share" / "kanso" / "themes" / "y2k_air"
 gtk_json = state / "gtk-apps-theme.json"
-if not gtk_json.is_file() and (theme_dir / "palette.toml").is_file():
+# Always overwrite gtk-apps-theme.json so any stale /etc/skel palette (e.g. sea_glass)
+# cannot override Y2K Air in the live bar or kanso-installer-gui.
+if (theme_dir / "palette.toml").is_file():
     palette = dict(tomllib.loads((theme_dir / "palette.toml").read_text(encoding="utf-8"))["styling"]["palette"])
     palette["surface_opacity"] = 0.7
     palette["theme"] = "y2k_air"
     palette["material"] = "y2k_air"
+    palette["mode"] = "dark"
     gtk_json.write_text(json.dumps(palette) + "\n", encoding="utf-8")
 
 prefs_path = home / ".config" / "kanso" / "preferences.json"

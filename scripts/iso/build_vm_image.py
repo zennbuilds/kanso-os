@@ -26,7 +26,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ISO_DIR = REPO_ROOT / "packaging" / "iso"
-INSTALLER_SHARE_DIR = ISO_DIR / "airootfs" / "usr" / "share" / "kanso-iso"
+RUST_INSTALLER_DIR = REPO_ROOT / "native" / "installer"
 
 FORBIDDEN_ISO_DEV_PACKAGES: tuple[str, ...] = (
     "base-devel",
@@ -59,10 +59,17 @@ REQUIRED_ISO_FILES: tuple[str, ...] = (
     "builder/build-offline-mirror.sh",
     "airootfs/etc/kmscon/kmscon.conf",
     "airootfs/root/.automated_script.sh",
-    "airootfs/usr/local/bin/kanso-installer",
     "airootfs/usr/local/bin/kanso-try-live",
     "airootfs/usr/local/bin/kanso-hardware-detect",
     "airootfs/usr/local/bin/kanso-limine-snapshots",
+)
+
+REQUIRED_RUST_INSTALLER_FILES: tuple[str, ...] = (
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/kanso-installer-core/Cargo.toml",
+    "crates/kanso-installer-cli/Cargo.toml",
+    "crates/kanso-installer-gui/Cargo.toml",
 )
 
 OVMF_CODE_CANDIDATES: tuple[str, ...] = (
@@ -312,6 +319,11 @@ def validate_iso_and_vm_pipeline(iso_dir: Path = ISO_DIR) -> dict[str, Any]:
         if not target.is_file():
             errors.append(f"Missing required ISO file: packaging/iso/{rel}")
 
+    for rel in REQUIRED_RUST_INSTALLER_FILES:
+        target = RUST_INSTALLER_DIR / rel
+        if not target.is_file():
+            errors.append(f"Missing required Rust installer file: native/installer/{rel}")
+
     # Reject weakened policies and stale repository addresses in the installed root.
     pacman_conf = iso_dir / "pacman.conf"
     if pacman_conf.is_file():
@@ -370,20 +382,28 @@ def validate_iso_and_vm_pipeline(iso_dir: Path = ISO_DIR) -> dict[str, Any]:
             if token in content:
                 errors.append(f"Forbidden legacy identifier {token!r} found in packaging/iso/{path.relative_to(iso_dir)}")
 
-    # Validate generated cidata payload using the real installer cidata validator.
-    if str(INSTALLER_SHARE_DIR) not in sys.path:
-        sys.path.insert(0, str(INSTALLER_SHARE_DIR))
+    # Validate generated cidata payload shape & rules match the Rust installer contract.
     try:
-        from kanso_installer.cidata import config_from_cidata_dict
-
         sample_spec = VmBuildSpec(
             iso_path=Path("dist/iso/kanso-os-0.1.0-x86_64.iso"),
             output_dir=Path("dist/vm"),
             version=read_repo_version(),
         )
-        cfg = config_from_cidata_dict(build_cidata_payload(sample_spec))
-        if cfg.post_install_action != "poweroff":
+        payload = build_cidata_payload(sample_spec)
+        kanso_cfg = payload.get("kanso", {})
+        if kanso_cfg.get("post_install_action") != "poweroff":
             errors.append("VM cidata payload must set post_install_action='poweroff'.")
+        if kanso_cfg.get("firmware") not in ("uefi", "bios"):
+            errors.append("VM cidata payload must specify firmware ('uefi' or 'bios').")
+        if not kanso_cfg.get("disk", {}).get("target", "").startswith("/dev/"):
+            errors.append("VM cidata payload must specify a valid /dev/ disk target.")
+        if len(kanso_cfg.get("user", {}).get("password", "")) < 4:
+            errors.append("VM cidata payload password must be at least 4 characters.")
+        build_root_text = (iso_dir / "builder" / "build-root-image.sh").read_text(encoding="utf-8")
+        if "Exec=/usr/local/bin/kanso-installer-gui" not in build_root_text:
+            errors.append("LiveInstall.desktop must launch the native /usr/local/bin/kanso-installer-gui.")
+        if "kitty" in build_root_text and "LiveInstall" in build_root_text:
+            errors.append("LiveInstall.desktop must not wrap the installer inside kitty/TUI.")
     except Exception as exc:
         errors.append(f"Failed validating installer cidata payload: {exc}")
 
