@@ -20,11 +20,6 @@ ISO_DIR = REPO_ROOT / "packaging" / "iso"
 SCRIPTS_ISO_DIR = REPO_ROOT / "scripts" / "iso"
 RUST_INSTALLER_DIR = REPO_ROOT / "native" / "installer"
 
-if str(SCRIPTS_ISO_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_ISO_DIR))
-
-import build_vm_image  # noqa: E402
-
 
 def _resolve_installer_cli_bin() -> Path:
     """Locate a prebuilt Rust `kanso-installer` binary (or build debug if missing)."""
@@ -36,6 +31,8 @@ def _resolve_installer_cli_bin() -> Path:
     for path in candidates:
         if path.is_file() and os.access(path, os.X_OK):
             return path
+    # The checkout may be mounted read-only (isolated CI), so build into a writable cache dir.
+    target_dir = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "desktop-development" / "installer-check" / "target"
     subprocess.run(
         [
             "cargo",
@@ -45,10 +42,12 @@ def _resolve_installer_cli_bin() -> Path:
             "-p",
             "kanso-installer-cli",
             "--locked",
+            "--target-dir",
+            str(target_dir),
         ],
         check=True,
     )
-    return RUST_INSTALLER_DIR / "target" / "debug" / "kanso-installer"
+    return target_dir / "debug" / "kanso-installer"
 
 
 class KansoIsoProfileAndScriptsTest(unittest.TestCase):
