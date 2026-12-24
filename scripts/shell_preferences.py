@@ -47,7 +47,7 @@ def bar_actions(settings):
     layout = settings['action_layout']
     if layout is not None:
         return deepcopy(layout)
-    end = ['tray', 'cpu', 'power', 'awake', 'night', 'bluetooth', 'network', 'sound', 'notifications']
+    end = ['power', 'cpu', 'awake', 'night', 'bluetooth', 'network', 'sound', 'notifications', 'tray']
     end.extend(['charging_mode', 'clock'] if settings['position'] in {'left', 'right'}
                else ['clock', 'charging_mode'])
     return [['launcher', 'workspaces', *(f'custom:{i}' for i in range(len(settings['modules'])))],

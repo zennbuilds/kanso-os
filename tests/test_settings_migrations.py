@@ -124,6 +124,10 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual('keep', upgraded['shell']['extension'])
         self.assertEqual(['launcher', 'workspaces', 'custom:0'], bar_actions(validate(upgraded['shell']))[0])
 
+        end = bar_actions(validate({**upgraded['shell'], 'action_layout': None}))[2]
+        self.assertEqual(['power', 'cpu'], end[:2])
+        self.assertEqual(['notifications', 'tray', 'clock', 'charging_mode'], end[-4:])
+
         layout = [[], ['custom:0', 'power'], []]
         upgraded['shell']['action_layout'] = layout
         self.assertEqual(layout, bar_actions(validate(migrate(upgraded)['shell'])))
