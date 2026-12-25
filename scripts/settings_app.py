@@ -82,8 +82,7 @@ from settings_search import matches as search_matches, tokens as search_tokens
 
 
 PAGES = [
-    ('about', 'System', 'computer-symbolic', 'about storage memory processor kernel version distro name desktop name hostname'),
-    ('updates', 'Updates', 'software-update-available-symbolic', 'yay pacman arch packages upgrade update'),
+    ('about', 'System', 'computer-symbolic', 'about storage memory processor kernel version distro name desktop name hostname updates upgrade pacman yay'),
     ('applications', 'Default apps', 'application-x-executable-symbolic', 'browser email pdf video music files markdown md text editor archives'),
     ('backup', 'Backup', 'emblem-synchronizing-symbolic', 'backup cloud google drive restore files encryption snapshot resume'),
     ('network', 'Network', 'kanso-wifi-symbolic', 'wifi internet ethernet vpn connections password dns ip address hidden airplane flight radio'),
@@ -102,14 +101,14 @@ PAGES = [
 ]
 
 PAGE_GROUPS = (
-    ('General', ('about', 'updates', 'applications', 'backup')),
+    ('General', ('about', 'applications', 'backup')),
     ('Connectivity', ('network', 'bluetooth')),
     ('Personalization', ('appearance', 'shell', 'notifications')),
     ('Hardware', ('displays', 'sound', 'input', 'power')),
     ('AI & extensions', ('companion', 'speech', 'plugins', 'agent_access')),
 )
 
-LIVE_REFRESH_PAGES = {'network', 'bluetooth', 'sound', 'displays', 'power', 'notifications', 'speech', 'updates'}
+LIVE_REFRESH_PAGES = {'network', 'bluetooth', 'sound', 'displays', 'power', 'notifications', 'speech'}
 
 BACKUP_SECTIONS = (
     ('cloud', 'Cloud storage', 'network-server-symbolic', ''),
@@ -2466,9 +2465,20 @@ window.test-dictation-dialog {{
         from settings_shell import build
         build(self, box, data)
 
-    def build_updates(self, box, data):
-        from settings_updates import build
-        build(self, box, data)
+    def open_store_updates(self):
+        store_bin = shutil.which('kanso-store')
+        store_script = Path(__file__).with_name('kanso_store.py')
+        if store_bin:
+            cmd = [store_bin, '--view', 'updates']
+        elif store_script.is_file():
+            cmd = [sys.executable, str(store_script), '--view', 'updates']
+        else:
+            self.notice('Kanso Store is not installed.', error=True)
+            return
+        try:
+            subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError as error:
+            self.notice(f'Could not open Kanso Store: {error}', error=True)
 
     def build_companion(self, box, data):
         from settings_companion import build
@@ -4146,17 +4156,23 @@ window.test-dictation-dialog {{
 
         # Compact right-aligned Software table
         system = self.section(box, 'Software')
+        updates_btn = self.button('Open Store', self.open_store_updates)
+        updates_btn.add_css_class('compact-btn')
+        updates_btn.set_valign(Gtk.Align.CENTER)
+        self.row(system, 'Updates', '', control=updates_btn, aliases='updates upgrade pacman yay store')
+        version_label = Gtk.Label(label=data['desktop_version'], xalign=1, halign=Gtk.Align.END, margin_top=1, margin_bottom=1, selectable=True)
+        version_label.add_css_class('kv-value')
+        self.row(system, 'Desktop version', control=version_label)
         name_value = Gtk.Label(label=desktop_name, xalign=1, halign=Gtk.Align.END, margin_top=1, margin_bottom=1, selectable=True)
         name_value.add_css_class('kv-value')
-        rename_btn = self.button('Rename…', self.change_distro_name)
+        rename_btn = self.button('Rename', self.change_distro_name)
         rename_btn.add_css_class('compact-btn')
         rename_btn.set_valign(Gtk.Align.CENTER)
         name_controls = Gtk.Box(spacing=10, halign=Gtk.Align.END, valign=Gtk.Align.CENTER)
-        name_controls.append(name_value)
         name_controls.append(rename_btn)
+        name_controls.append(name_value)
         self.row(system, 'Desktop name', '', control=name_controls, aliases='distro name hostname desktop')
         for label, value in (
-            ('Desktop version', data['desktop_version']),
             ('Operating system', 'Kanso OS'),
             ('Kernel', data['kernel']),
         ):
