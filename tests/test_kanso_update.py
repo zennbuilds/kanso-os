@@ -194,6 +194,7 @@ class TestUserMigrationsAndJournal(unittest.TestCase):
             statuses = {r.id: r.status for r in second}
             self.assertEqual(statuses["0002_gtk_adwaita_icon_seed"], "skipped")
             self.assertEqual(statuses["0003_rerender_active_theme"], "skipped")
+            self.assertEqual(statuses["0005_rerender_active_theme_0_1_3"], "skipped")
 
     def test_transactional_update_writes_journal_and_handles_preflight_failure(self) -> None:
         with tempfile.TemporaryDirectory() as td:

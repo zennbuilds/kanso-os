@@ -248,6 +248,12 @@ MIGRATIONS: tuple[MigrationSpec, ...] = (
         title="Seed default file-type associations in mimeapps.list",
         fn=_mig_seed_default_mimeapps,
     ),
+    MigrationSpec(
+        id="0005_rerender_active_theme_0_1_3",
+        since_version="0.1.3",
+        title="Refresh generated theme and fastfetch assets for 0.1.3",
+        fn=_mig_rerender_active_theme,
+    ),
 )
 
 

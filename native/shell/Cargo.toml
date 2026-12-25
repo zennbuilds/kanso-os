@@ -1,6 +1,6 @@
 [package]
 name = "kanso-shell"
-version = "0.1.0"
+version = "0.1.3"
 edition = "2024"
 rust-version = "1.92"
 description = "Native GTK4 + gtk4-layer-shell desktop shell for Kanso OS"
