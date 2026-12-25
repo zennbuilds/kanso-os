@@ -365,3 +365,83 @@ jobs:
             dist/repo/x86_64/*.pkg.tar.zst \
             dist/repo/x86_64/*.pkg.tar.zst.sig \
             dist/iso/*.sha256
+
+      - name: Publish signed [kanso] repository index to main (x86_64/)
+        if: ${{ env.IS_RELEASE == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.meta.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ "${VER}" == *-* ]]; then
+            echo "Skipping stable main/x86_64/ index update for prerelease ${VER}."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import base64
+          import json
+          import os
+          import sys
+          import time
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          repo = os.environ["REPO"]
+          ver = os.environ["VER"]
+          token = os.environ["GH_TOKEN"]
+          repo_dir = Path("dist/repo/x86_64")
+          names = ("kanso.db", "kanso.db.sig", "kanso.files", "kanso.files.sig")
+
+          for name in names:
+              path = repo_dir / name
+              if not path.is_file() or path.stat().st_size == 0:
+                  sys.exit(f"ERROR: missing or empty signed repo index file: {path}")
+
+          def gh_api(method: str, endpoint: str, payload: dict | None = None) -> dict:
+              data = json.dumps(payload).encode("utf-8") if payload is not None else None
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/{repo}/{endpoint}",
+                  data=data,
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {token}",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                      "Content-Type": "application/json",
+                      "User-Agent": "kanso-os-release-iso",
+                  },
+                  method=method,
+              )
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  return json.loads(resp.read().decode("utf-8"))
+
+          blob_shas: dict[str, str] = {}
+          for name in names:
+              content = base64.b64encode((repo_dir / name).read_bytes()).decode("ascii")
+              blob = gh_api("POST", "git/blobs", {"content": content, "encoding": "base64"})
+              blob_shas[name] = blob["sha"]
+
+          msg = f"chore(repo): publish signed {ver}-1 [kanso] pacman repository index"
+          for attempt in range(1, 4):
+              ref = gh_api("GET", "git/ref/heads/main")
+              parent_sha = ref["object"]["sha"]
+              parent_commit = gh_api("GET", f"git/commits/{parent_sha}")
+              base_tree_sha = parent_commit["tree"]["sha"]
+
+              tree_entries = [
+                  {"path": f"x86_64/{name}", "mode": "100644", "type": "blob", "sha": blob_shas[name]}
+                  for name in names
+              ]
+              tree = gh_api("POST", "git/trees", {"base_tree": base_tree_sha, "tree": tree_entries})
+              commit = gh_api("POST", "git/commits", {"message": msg, "tree": tree["sha"], "parents": [parent_sha]})
+              try:
+                  gh_api("PATCH", "git/refs/heads/main", {"sha": commit["sha"], "force": False})
+                  print(f"Published signed x86_64/ index for {ver}-1 to main ({commit['sha'][:7]}).")
+                  break
+              except urllib.error.HTTPError as exc:
+                  if exc.code == 422 and attempt < 3:
+                      print(f"main advanced during index update (attempt {attempt}/3); retrying...")
+                      time.sleep(2)
+                      continue
+                  raise
+          PY
