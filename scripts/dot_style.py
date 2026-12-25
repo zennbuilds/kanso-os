@@ -224,8 +224,10 @@ headerbar button:not(.toggle):hover image {{
 }}
 .sidebar {{
     border-radius: 0 0 0 20px;
-    padding: 16px 12px;
+    padding: 16px 0 16px 12px;
 }}
+.sidebar .search-shell {{ margin-right: 12px; }}
+.navigation {{ padding-right: 12px; }}
 .settings-main {{ background: transparent; border-radius: 0 0 20px 0; }}
 .navigation row {{
     border-radius: 999px;
