@@ -83,6 +83,7 @@ depends=(
   # File manager, terminal, editor, GTK4, and backup runtime
   'adwaita-icon-theme'
   'adwaita-icon-theme-legacy'
+  'whitesur-icon-theme'
   'ark'
   'croc'
   'dolphin'
@@ -121,7 +122,6 @@ depends=(
 optdepends=(
   'firefox: Default web browser (removable starter app)'
   'kanso-material: Optional Hyprland C++ glass-refraction compositor plugin'
-  'whitesur-icon-theme: Prebuilt WhiteSur icon theme for runtime tinting'
 )
 
 package() {

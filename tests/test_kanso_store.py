@@ -1558,7 +1558,7 @@ class TestCuratedCatalogIntegrity(unittest.TestCase):
             hid = h["id"]
             self.assertIn(hid, kanso_store.SYSTEM_ICON_NAMES, hid)
             self.assertTrue(kanso_store.SYSTEM_ICON_NAMES[hid], hid)
-        for hid in ("claude", "openai", "opencode", "openclaw"):
+        for hid in ("antigravity", "claude", "openai", "opencode", "openclaw"):
             resolved = kanso_store._resolve_system_app_icon_file(hid)
             self.assertIsNotNone(resolved, hid)
             self.assertEqual(resolved.parent, REPO_ROOT / "assets/icons/store", hid)
@@ -1566,6 +1566,20 @@ class TestCuratedCatalogIntegrity(unittest.TestCase):
             self.assertNotIn("<animate", raw, hid)
             root = ET.fromstring(raw)
             self.assertEqual(root.attrib.get("viewBox"), "0 0 64 64", hid)
+
+    def test_every_curated_app_has_valid_bundled_store_svg(self) -> None:
+        import xml.etree.ElementTree as ET
+
+        for app in self.apps:
+            iid = app["id"]
+            resolved = kanso_store._resolve_system_app_icon_file(iid)
+            self.assertIsNotNone(resolved, f"Missing icon for app {iid}")
+            self.assertEqual(resolved.parent, REPO_ROOT / "assets/icons/store", iid)
+            raw = resolved.read_text(encoding="utf-8")
+            self.assertNotIn("<animate", raw, iid)
+            self.assertNotIn("<script", raw.lower(), iid)
+            root = ET.fromstring(raw)
+            self.assertIn("svg", root.tag.lower(), iid)
 
     def test_allowlist_has_every_official_package_and_zero_aur(self) -> None:
         allowlist = kanso_pkg_helper.load_allowlist()
