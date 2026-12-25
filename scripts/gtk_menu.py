@@ -866,6 +866,47 @@ class KansoMenu(Gtk.Application):
         self.close_power_confirmation()
         self.armed_power_row = None
 
+    @staticmethod
+    def _resolve_store_fallback_icon(app: Any, icon: Any) -> Path | None:
+        """Fall back to bundled official Kanso Store SVGs when the active theme lacks an app icon."""
+        candidates: list[str] = []
+        if isinstance(icon, Gio.ThemedIcon):
+            candidates.extend(n for n in (icon.get_names() or ()) if n)
+        elif isinstance(icon, Gio.FileIcon):
+            gfile = icon.get_file()
+            if gfile is not None and gfile.get_path():
+                candidates.append(Path(gfile.get_path()).stem)
+        if app is not None and app.get_id():
+            candidates.append(app.get_id().removesuffix(".desktop"))
+        if not candidates:
+            return None
+
+        # Check exact stems first, then reverse-map through kanso_store.SYSTEM_ICON_NAMES.
+        expanded = list(dict.fromkeys(candidates))
+        try:
+            import kanso_store  # noqa: PLC0415
+
+            reverse_map: dict[str, str] = {}
+            for store_id, names in kanso_store.SYSTEM_ICON_NAMES.items():
+                for name in names:
+                    reverse_map.setdefault(name.lower(), store_id)
+            for name in list(expanded):
+                mapped = reverse_map.get(name.lower())
+                if mapped and mapped not in expanded:
+                    expanded.append(mapped)
+        except Exception:
+            pass
+
+        roots = (Path(__file__).resolve().parent.parent / "assets" / "icons" / "store", Path("/usr/share/kanso/icons/store"))
+        for root in roots:
+            if not root.is_dir():
+                continue
+            for stem in expanded:
+                candidate = root / f"{stem}.svg"
+                if candidate.is_file():
+                    return candidate
+        return None
+
     def make_row(self, entry: Any) -> Gtk.ListBoxRow:
         row = Gtk.ListBoxRow()
         row.set_activatable(True)
@@ -883,22 +924,33 @@ class KansoMenu(Gtk.Application):
 
         if isinstance(entry, ApplicationEntry):
             icon = entry.app.get_icon() if entry.app is not None else Gio.ThemedIcon.new("utilities-terminal-symbolic")
+            display = Gdk.Display.get_default()
+            icon_theme = Gtk.IconTheme.get_for_display(display) if display is not None else None
             # When a .desktop entry points to a raw file path (e.g. ~/.local/share/icons/hicolor/.../openclaw.svg),
-            # prefer a themed icon from the active icon pack (such as kanso-custom) if one matches the icon stem or app ID.
-            if isinstance(icon, Gio.FileIcon):
-                display = Gdk.Display.get_default()
-                icon_theme = Gtk.IconTheme.get_for_display(display) if display is not None else None
-                if icon_theme is not None:
-                    candidates = []
-                    gfile = icon.get_file()
-                    if gfile is not None and gfile.get_path():
-                        candidates.append(Path(gfile.get_path()).stem)
-                    if entry.app is not None and entry.app.get_id():
-                        candidates.append(entry.app.get_id().removesuffix(".desktop"))
-                    for name in candidates:
-                        if name and icon_theme.has_icon(name):
-                            icon = Gio.ThemedIcon.new(name)
-                            break
+            # prefer a themed icon from the active icon pack (such as WhiteSur / kanso-custom) if one matches.
+            if isinstance(icon, Gio.FileIcon) and icon_theme is not None:
+                candidates = []
+                gfile = icon.get_file()
+                if gfile is not None and gfile.get_path():
+                    candidates.append(Path(gfile.get_path()).stem)
+                if entry.app is not None and entry.app.get_id():
+                    candidates.append(entry.app.get_id().removesuffix(".desktop"))
+                for name in candidates:
+                    if name and icon_theme.has_icon(name):
+                        icon = Gio.ThemedIcon.new(name)
+                        break
+            # Fallback: when the active icon theme has no icon for this app, use the
+            # bundled official Kanso Store SVG if one exists.
+            has_themed_match = False
+            if isinstance(icon, Gio.ThemedIcon) and icon_theme is not None:
+                has_themed_match = any(icon_theme.has_icon(n) for n in (icon.get_names() or ()))
+            elif isinstance(icon, Gio.FileIcon):
+                gfile = icon.get_file()
+                has_themed_match = bool(gfile is not None and gfile.query_exists(None))
+            if not has_themed_match:
+                fallback_svg = self._resolve_store_fallback_icon(entry.app, icon)
+                if fallback_svg is not None:
+                    icon = Gio.FileIcon.new(Gio.File.new_for_path(str(fallback_svg)))
             image = Gtk.Image.new_from_gicon(icon) if icon is not None else Gtk.Image.new_from_icon_name("application-x-executable-symbolic")
             image.set_pixel_size(34)
             image.add_css_class("app-icon")

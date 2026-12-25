@@ -2044,7 +2044,7 @@ class KansoStoreWindow(Gtk.ApplicationWindow):
         page.append(self._apps_empty_label)
 
         trademark_lbl = Gtk.Label(
-            label="Product names and logos are trademarks of their respective owners.",
+            label="Product names and logos are trademarks of their respective owners. No affiliation or endorsement is implied.",
             xalign=0.5,
             wrap=True,
         )

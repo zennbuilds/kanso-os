@@ -4,6 +4,8 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+- Bundle all 39 official application and AI harness SVGs (including `antigravity.svg`) in `assets/icons/store/` with licensing documentation (`README.md`), add an official Store SVG fallback in `scripts/gtk_menu.py` when the active icon theme lacks an app icon, tighten the Store trademark footer to explicitly state no affiliation or endorsement is implied, and move `whitesur-icon-theme` from `optdepends` to `depends` in `kanso-meta`.
+
 ## [0.1.3] - 2026-12-25
 
 - Automatically publish the signed `[kanso]` pacman repository index (`x86_64/kanso.db*` and `kanso.files*`) to `main` on stable tagged releases in `release-iso.yml` (skipping prereleases), add upgrade migration `0005_rerender_active_theme_0_1_3` so upgrading users automatically regenerate theme and `fastfetch` assets, and sync `native/shell/Cargo.toml` to `0.1.3`.
