@@ -4,6 +4,10 @@ Notable user-visible changes and upgrade effects for **Kanso OS**.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-25
+
+- Move Settings Updates into System → Software (opening Kanso Store Updates), swap the Rename button before the desktop name without ellipsis, and bump release version to 0.1.3.
+
 - Change the default bar order: the battery/power readout now sits at the far left of the right pill (just left of the CPU temperature) and the System Tray sits between notifications and the clock. Existing custom Bar Actions layouts are untouched.
 - Fix inconsistent Dot Spectrum shell bar icon colors by giving every status glyph its own softened Hyprland-border hue (iris, sky, mint, butter, coral) instead of mixing white and blue, keep battery glyphs white, and remove the stray speck from the moon icon.
 ### Added

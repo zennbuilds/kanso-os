@@ -2,7 +2,7 @@
 # Native GTK4 + gtk4-layer-shell Rust desktop shell (org.kanso_os.Shell).
 
 pkgname=kanso-shell
-pkgver=0.1.2
+pkgver=0.1.3
 pkgrel=1
 pkgdesc='Native GTK4 + gtk4-layer-shell desktop shell for Kanso OS'
 arch=('x86_64')

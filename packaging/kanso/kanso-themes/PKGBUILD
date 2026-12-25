@@ -2,7 +2,7 @@
 # Curated Kanso OS themes, wallpapers, icon renderers, and brand assets.
 
 pkgname=kanso-themes
-pkgver=0.1.2
+pkgver=0.1.3
 pkgrel=1
 pkgdesc='Curated themes, wallpapers, icon renderers, and brand assets for Kanso OS'
 arch=('any')
