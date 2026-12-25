@@ -978,9 +978,10 @@ headerbar, headerbar:backdrop, headerbar.titlebar, headerbar.titlebar:backdrop {
 .settings-content {{ background: transparent; border: none; border-top: none; box-shadow: none; border-radius: 0 0 {win_r} {win_r}; }}
 .sidebar-pane {{ background-color: {sidebar_bg_css}; background-image: {sidebar_grad_css}; border-width: 0 1px 0 0; border-style: solid; border-color: {sidebar_divider}; box-shadow: none; }}
 .sidebar-header, .sidebar-header:backdrop {{ border-radius: {win_r} 0 0 0; padding: 6px 14px; min-height: 42px; }}
-.sidebar {{ padding: 18px 14px; border-radius: 0 0 0 {win_r}; }}
+.sidebar {{ padding: 18px 0 18px 14px; border-radius: 0 0 0 {win_r}; }}
+.sidebar .search-shell {{ margin-right: 14px; }}
 .settings-main {{ background: transparent; border-radius: 0 0 {win_r} 0; }}
-.navigation {{ background: transparent; }}
+.navigation {{ background: transparent; padding-right: 14px; }}
 .navigation row {{ border-radius: 12px; border: 1px solid transparent; margin: 2px 0; }}
 .navigation row:hover:not(:selected) {{ background: {f"alpha({p['fg']}, .05)" if light else 'alpha(#ffffff, .05)'}; }}
 .navigation row:selected {{ background: {f"alpha({p['primary']}, .16)" if light else f"alpha({p['primary']}, .20)"}; border-color: alpha({p['primary']}, .28); color: {p['fg']}; }}
