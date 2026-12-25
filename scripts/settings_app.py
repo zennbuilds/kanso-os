@@ -1647,9 +1647,13 @@ entry > text > placeholder {{
     opacity: 1;
 }}
 .card.system-hero-card {{
+    background-image: none;
+}}
+.system-hero {{
+    padding: 20px 24px;
+    border-radius: {card_outer_r};
     background-image: {hero_grad};
 }}
-.system-hero {{ padding: 20px 24px; }}
 .card button.avatar-button {{
     padding: 0;
     border-radius: 22px;
