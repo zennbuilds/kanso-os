@@ -173,7 +173,11 @@ headerbar label, .header-title {{
     font-family: "Doto", sans-serif;
     font-size: 20px;
     font-weight: 900;
+    font-variation-settings: "ROND" 0;
     letter-spacing: 0.4px;
+    line-height: 1.3;
+    padding-top: 1px;
+    padding-bottom: 1px;
     color: {p['fg']};
     text-shadow: none;
 }}
@@ -252,7 +256,11 @@ headerbar button:not(.toggle):hover image {{
     font-size: 30px;
     font-style: normal;
     font-weight: 900;
+    font-variation-settings: "ROND" 0;
     letter-spacing: 0.5px;
+    line-height: 1.3;
+    padding-top: 1px;
+    padding-bottom: 1px;
     color: {p['fg']};
     text-shadow: none;
     margin-bottom: 6px;
@@ -261,10 +269,13 @@ headerbar button:not(.toggle):hover image {{
     font-family: "Doto", sans-serif;
     font-size: 20px;
     font-weight: 900;
+    font-variation-settings: "ROND" 0;
     letter-spacing: 0.9px;
+    line-height: 1.3;
     text-transform: uppercase;
     color: {p['fg-muted']};
     text-shadow: none;
+    padding-top: 1px;
     padding-bottom: 4px;
     border-bottom: 1px solid {dotted_rule};
     margin: 14px 4px 4px 4px;
@@ -632,9 +643,10 @@ def shell_css(p: dict, settings: dict) -> str:
     font-family: "Doto", sans-serif;
     font-size: 20px;
     font-weight: 900;
+    font-variation-settings: "ROND" 0;
     font-style: normal;
-    line-height: 1.0;
-    padding: 0;
+    line-height: 1.3;
+    padding: 1px 0;
     letter-spacing: 0.4px;
     font-variant-numeric: tabular-nums;
 }
