@@ -487,10 +487,20 @@ class Settings(Gtk.Application):
         main.add_css_class('settings-main')
         main.set_hexpand(True)
         main.set_overflow(Gtk.Overflow.HIDDEN)
-        self.message = Gtk.Label(xalign=0, wrap=True)
+        self._message_timer = None
+        self._message_fade_timer = None
+        self._message_hovered = False
+        self.message = Gtk.Label(xalign=0.5, wrap=True, halign=Gtk.Align.CENTER, valign=Gtk.Align.START)
+        self.message.set_margin_top(12)
+        self.message.set_margin_start(24)
+        self.message.set_margin_end(24)
+        self.message.set_max_width_chars(64)
         self.message.add_css_class('message')
         self.message.set_visible(False)
-        main.append(self.message)
+        msg_motion = Gtk.EventControllerMotion()
+        msg_motion.connect('enter', self._on_notice_enter)
+        msg_motion.connect('leave', self._on_notice_leave)
+        self.message.add_controller(msg_motion)
         self.scroller = Gtk.ScrolledWindow(hexpand=True, vexpand=True)
         self.scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.scroller.set_overflow(Gtk.Overflow.HIDDEN)
@@ -501,7 +511,11 @@ class Settings(Gtk.Application):
         self.pages.set_hexpand(True)
         self.pages.set_vexpand(True)
         self.scroller.set_child(self.pages)
-        main.append(self.scroller)
+        main_overlay = Gtk.Overlay(hexpand=True, vexpand=True)
+        main_overlay.set_child(self.scroller)
+        main_overlay.add_overlay(self.message)
+        main_overlay.set_measure_overlay(self.message, False)
+        main.append(main_overlay)
         layout.append(main)
         self.sync_core_plugin_navigation()
 
@@ -1015,8 +1029,18 @@ button, entry, dropdown {{ color: {p['fg']}; }}
 button:disabled, entry:disabled, dropdown:disabled, scale:disabled, switch:disabled {{ opacity: 0.45; }}
 .settings-content scrolledwindow .card button, .settings-content scrolledwindow .shortcut {{ transition: none; }}
 .settings-content scrolledwindow .card label {{ text-shadow: none; }}
-.message {{ padding: 12px 24px; background: alpha({p['primary']}, .14); }}
-.message.error {{ background: alpha({p['red']}, .16); }}
+.message {{
+    padding: 10px 18px;
+    border-radius: 14px;
+    background-color: alpha({p['elevated']}, .88);
+    border: 1px solid alpha({p['primary']}, .28);
+    box-shadow: 0 8px 24px alpha(#000000, {'0.14' if light else '0.32'});
+    color: {p['fg']};
+}}
+.message.error {{
+    background-color: alpha({p['red']}, .22);
+    border-color: alpha({p['red']}, .48);
+}}
 .empty-title {{ font-size: 19px; font-weight: 700; margin-top: 30px; }}
 .theme-swatch {{ min-width: 32px; min-height: 28px; border-radius: 6px; }}
 .bar-action-editor headerbar {{ background: {popover_bg}; border-bottom: 1px solid {popover_border}; }}
@@ -2032,13 +2056,74 @@ window.test-dictation-dialog {{
             return GLib.SOURCE_REMOVE
         future.add_done_callback(lambda _: GLib.idle_add(finished))
 
+    def _cancel_notice_timers(self):
+        for attr in ('_message_timer', '_message_fade_timer'):
+            timer = getattr(self, attr, None)
+            if timer is not None:
+                GLib.source_remove(timer)
+                setattr(self, attr, None)
+
+    def _hide_notice(self):
+        self._cancel_notice_timers()
+        self._message_hovered = False
+        self.message.set_opacity(1.0)
+        self.message.set_visible(False)
+
+    def _schedule_notice_fade(self):
+        if self._message_timer is not None:
+            GLib.source_remove(self._message_timer)
+        self._message_timer = GLib.timeout_add(3000, self._start_notice_fade)
+
+    def _start_notice_fade(self):
+        self._message_timer = None
+        if self._message_hovered or not self.message.get_visible():
+            return GLib.SOURCE_REMOVE
+        settings = Gtk.Settings.get_default()
+        animations_on = True if settings is None else bool(settings.get_property('gtk-enable-animations'))
+        if not animations_on:
+            self._hide_notice()
+            return GLib.SOURCE_REMOVE
+        steps = 20
+        step = [0]
+
+        def tick():
+            if self._message_hovered or not self.message.get_visible():
+                self._message_fade_timer = None
+                return GLib.SOURCE_REMOVE
+            step[0] += 1
+            remaining = max(0.0, 1.0 - (step[0] / steps))
+            self.message.set_opacity(remaining)
+            if remaining <= 0.0:
+                self._message_fade_timer = None
+                self.message.set_visible(False)
+                self.message.set_opacity(1.0)
+                return GLib.SOURCE_REMOVE
+            return GLib.SOURCE_CONTINUE
+
+        self._message_fade_timer = GLib.timeout_add(20, tick)
+        return GLib.SOURCE_REMOVE
+
+    def _on_notice_enter(self, *_):
+        self._message_hovered = True
+        self._cancel_notice_timers()
+        self.message.set_opacity(1.0)
+
+    def _on_notice_leave(self, *_):
+        self._message_hovered = False
+        if self.message.get_visible():
+            self._schedule_notice_fade()
+
     def notice(self, text, error=False):
+        self._cancel_notice_timers()
         self.message.set_text(text[:600])
+        self.message.set_opacity(1.0)
         self.message.set_visible(True)
         if error:
             self.message.add_css_class('error')
         else:
             self.message.remove_css_class('error')
+        if not self._message_hovered:
+            self._schedule_notice_fade()
 
     def _cancel_page_loading(self):
         if self._page_loading_timer is not None:
@@ -2220,7 +2305,7 @@ window.test-dictation-dialog {{
         self.generation += 1
         generation = self.generation
         self._last_refresh_at = time.monotonic()
-        self.message.set_visible(False)
+        self._hide_notice()
         page_title = next(item[1] for item in PAGES if item[0] == page)
         self.reset_button.set_visible(page in {'appearance', 'input', 'displays', 'power', 'notifications', 'shell', 'speech'})
         self.reset_button.set_tooltip_text(f'Restore defaults for {page_title} only')
@@ -2606,7 +2691,7 @@ window.test-dictation-dialog {{
         return button
 
     def change(self, function, refresh=True, callback=None, on_error=None, busy=True, source=None):
-        self.message.set_visible(False)
+        self._hide_notice()
         page = self.page
         def success(result):
             self.page_cache.pop(page, None)
