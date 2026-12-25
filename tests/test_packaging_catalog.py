@@ -239,7 +239,7 @@ class TestBuildRepoScript(unittest.TestCase):
         self.assertEqual(val.returncode, 0, val.stderr or val.stdout)
         val_data = json.loads(val.stdout)
         self.assertTrue(val_data["ok"])
-        self.assertEqual(len(val_data["packages"]), 9)
+        self.assertEqual(len(val_data["packages"]), 10)
 
         dry = subprocess.run(
             [
@@ -257,7 +257,8 @@ class TestBuildRepoScript(unittest.TestCase):
         self.assertEqual(dry.returncode, 0, dry.stderr or dry.stdout)
         dry_data = json.loads(dry.stdout)
         plan = dry_data["plan"]
-        self.assertEqual(plan["packages"][0], "kanso-release")
+        self.assertEqual(plan["packages"][0], "whitesur-icon-theme")
+        self.assertEqual(plan["packages"][1], "kanso-release")
         self.assertEqual(plan["packages"][-1], "kanso-meta")
         self.assertTrue(plan["gpg_signing"])
         self.assertIn("--sign", plan["repo_add_command"])

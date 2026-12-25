@@ -29,6 +29,11 @@ DEFAULT_BUILDER_IMAGE = "archlinux:base-devel"
 DEFAULT_R2_BASE_URL = "https://raw.githubusercontent.com/zennbuilds/kanso-os/main"
 RELEASE_CACHE = "https://github.com/zennbuilds/kanso-os/releases/latest/download"
 
+# Prebuilt third-party packages living directly under packaging/ (outside packaging/kanso/).
+THIRD_PARTY_PACKAGES: tuple[str, ...] = (
+    "whitesur-icon-theme",
+)
+
 # Topological build order so downstream packages can resolve local dependencies.
 PACKAGE_ORDER: tuple[str, ...] = (
     "kanso-release",
@@ -233,6 +238,16 @@ def validate_pkgbuild_dir(pkg_dir: Path, expected_name: str | None = None) -> tu
     return meta, errors
 
 
+def _resolve_package_dir(pkg_name: str, packaging_root: Path) -> Path:
+    direct = packaging_root / pkg_name
+    if direct.is_dir():
+        return direct
+    sibling = packaging_root.parent / pkg_name
+    if sibling.is_dir():
+        return sibling
+    return direct
+
+
 def validate_packaging_tree(
     packaging_root: Path = PACKAGING_ROOT,
     packages: tuple[str, ...] = PACKAGE_ORDER,
@@ -250,7 +265,7 @@ def validate_packaging_tree(
 
     metadata_by_name: dict[str, dict[str, Any]] = {}
     for pkg_name in packages:
-        pkg_dir = packaging_root / pkg_name
+        pkg_dir = _resolve_package_dir(pkg_name, packaging_root)
         if not pkg_dir.is_dir():
             errors.append(f"Missing package directory: {pkg_dir}")
             continue
@@ -374,7 +389,7 @@ def build_plan(
     host_gid = os.getgid()
     steps: list[dict[str, Any]] = []
     for pkg in packages:
-        pkg_dir = resolved_packaging_root / pkg
+        pkg_dir = _resolve_package_dir(pkg, resolved_packaging_root)
         container_cmd = [
             resolved_runtime,
             "run",
@@ -712,7 +727,7 @@ def main(argv: list[str] | None = None) -> int:
     selected = (
         tuple(p.strip() for p in args.packages.split(",") if p.strip())
         if args.packages
-        else PACKAGE_ORDER
+        else THIRD_PARTY_PACKAGES + PACKAGE_ORDER
     )
 
     report = validate_packaging_tree(args.packaging_root, packages=selected)
