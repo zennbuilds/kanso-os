@@ -1149,10 +1149,11 @@ separator.tray-menu-sep {{
     font-size: 20px;
     font-style: normal;
     font-weight: 900;
+    font-variation-settings: "ROND" 0;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.4px;
-    line-height: 1.0;
-    padding: 0;
+    line-height: 1.3;
+    padding: 1px 0;
 }
 "#,
         );
