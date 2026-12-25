@@ -2,7 +2,7 @@
 # Clean /etc/skel/ user configuration defaults for new Kanso OS user accounts.
 
 pkgname=kanso-defaults
-pkgver=0.1.2
+pkgver=0.1.3
 pkgrel=1
 pkgdesc='Clean /etc/skel default user configurations for Kanso OS'
 arch=('any')
