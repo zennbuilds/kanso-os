@@ -31,7 +31,7 @@ CLOCK_FONTS = {
 }
 # Previously published Hyprlock files can still call the clock by its old name.
 LEGACY_FACES = dict.fromkeys(('jakarta', 'quicksand', 'solid', 'inter_glass', 'fraunces', 'fredoka'), 'nunito')
-CACHE_REVISION = 4
+CACHE_REVISION = 5
 
 # Upright segments with beveled ends. Opposite sides mirror the same geometry.
 _TOP_BAR = ((3, 5), (8, 0), (48, 0), (53, 5), (47, 11), (9, 11))
@@ -72,6 +72,9 @@ def _segment_mask(time: str):
 
         lit = DIGITS[int(symbol)]
         origin = x + 4
+        if symbol == '1':
+            # Center the vertical stroke ('bc') within the 56px digit cell.
+            origin -= (45 + 56 - 56) // 2
         for segment in lit:
             points = SEGMENTS[segment]
             if segment in 'bf' and 'a' not in lit:
