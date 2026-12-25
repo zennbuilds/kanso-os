@@ -149,6 +149,13 @@ class KansoIsoProfileAndScriptsTest(unittest.TestCase):
             self.assertNotIn(pkg, base_block, f"{pkg} must not be installed in kanso-root.sfs")
             self.assertIn(pkg, try_block, f"{pkg} must be staged into kanso-try.sfs")
 
+        # Ensure overlayfs upperdir/workdir live on tmpfs, not Docker's overlay2 /tmp.
+        self.assertIn('TRY_ROOT="${TRY_STAGE}/upper"', build_root)
+        self.assertIn('TRY_WORK="${TRY_STAGE}/work"', build_root)
+        self.assertIn('mount -t tmpfs', try_block)
+        self.assertIn('umount "${TRY_STAGE}"', build_root)
+        self.assertIn("pacman --config /dev/null -Qq", build_root)
+
         # Ensure live ISO builder does not leak [kanso] into live airootfs pacman.conf.
         build_iso = (ISO_DIR / "builder" / "build-iso.sh").read_text(encoding="utf-8")
         self.assertIn('skip=($0=="[kanso]")', build_iso)

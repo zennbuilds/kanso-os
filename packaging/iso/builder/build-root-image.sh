@@ -137,13 +137,15 @@ WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kanso-root-build.XXXXXX")"
 LOOP_DEV=""
 MNT_TOP="${WORK_DIR}/mnt-top"
 MNT_ROOT="${WORK_DIR}/mnt-root"
-TRY_ROOT="${WORK_DIR}/try-overlay"
-TRY_WORK="${WORK_DIR}/try-work"
+TRY_STAGE="${WORK_DIR}/try-stage"
+TRY_ROOT="${TRY_STAGE}/upper"
+TRY_WORK="${TRY_STAGE}/work"
 TRY_MNT="${WORK_DIR}/try-mnt"
 
 cleanup() {
   set +e
   if mountpoint -q "${TRY_MNT}" 2>/dev/null; then umount -R "${TRY_MNT}" 2>/dev/null || umount -Rl "${TRY_MNT}"; fi
+  if mountpoint -q "${TRY_STAGE}" 2>/dev/null; then umount "${TRY_STAGE}" 2>/dev/null || umount -l "${TRY_STAGE}"; fi
   if mountpoint -q "${MNT_ROOT}/var/cache/pacman/pkg" 2>/dev/null; then umount "${MNT_ROOT}/var/cache/pacman/pkg" 2>/dev/null || umount -l "${MNT_ROOT}/var/cache/pacman/pkg"; fi
   if mountpoint -q "${MNT_ROOT}/var/log" 2>/dev/null; then umount "${MNT_ROOT}/var/log" 2>/dev/null || umount -l "${MNT_ROOT}/var/log"; fi
   if mountpoint -q "${MNT_ROOT}/home" 2>/dev/null; then umount "${MNT_ROOT}/home" 2>/dev/null || umount -l "${MNT_ROOT}/home"; fi
@@ -314,7 +316,8 @@ chmod -R u+rwX,go+rX,go-w \
   "${MNT_ROOT}/usr/lib/systemd/user" 2>/dev/null || true
 
 # Export exact installed package list for delta calculation by build-offline-mirror.sh.
-env TMPDIR=/tmp arch-chroot "${MNT_ROOT}" pacman -Qq | LC_ALL=C sort -u > "${OUTPUT_DIR}/kanso-root.pkglist"
+# Use --config /dev/null so querying the local DB never loads unsigned sync DBs in dry-run builds.
+env TMPDIR=/tmp arch-chroot "${MNT_ROOT}" pacman --config /dev/null -Qq | LC_ALL=C sort -u > "${OUTPUT_DIR}/kanso-root.pkglist"
 
 # Seal root image: empty machine-id, fresh gnupg on target, zero pacman cache/temp noise.
 : > "${MNT_ROOT}/etc/machine-id"
@@ -348,7 +351,11 @@ TRY_INSTALLER_PACKAGES=(
   pciutils
   squashfs-tools
 )
-mkdir -p "${TRY_ROOT}" "${TRY_WORK}" "${TRY_MNT}"
+# Stage upperdir/workdir on tmpfs rather than WORK_DIR (/tmp), which sits on
+# Docker's overlay2 and cannot be used as an overlayfs upperdir.
+mkdir -p "${TRY_STAGE}" "${TRY_MNT}"
+mount -t tmpfs -o mode=0755,size=2G tmpfs "${TRY_STAGE}"
+mkdir -p "${TRY_ROOT}" "${TRY_WORK}"
 mount -t overlay overlay \
   -o "lowerdir=${MNT_TOP}/@factory,upperdir=${TRY_ROOT},workdir=${TRY_WORK}" \
   "${TRY_MNT}"
