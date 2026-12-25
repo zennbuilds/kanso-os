@@ -289,6 +289,9 @@ headerbar button:not(.toggle):hover image {{
     border: 1px solid {hairline};
     box-shadow: none;
 }}
+.card.system-hero-card {{
+    background-image: none;
+}}
 .settings-content scrolledwindow .card label {{ text-shadow: none; }}
 .setting-row {{ padding: 9px 18px; }}
 .settings-content separator {{
