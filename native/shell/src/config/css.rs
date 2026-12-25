@@ -897,6 +897,12 @@ pub fn dot_shell_css(
     border-radius: 999px;
     -gtk-icon-shadow: none;
 }}
+.glass-shell.bar-surface .bar-row button.center-media {{
+    border-radius: {bar_radius}px;
+    margin: 2px 0;
+    min-height: 0;
+    padding: 1px 8px;
+}}
 .glass-shell.bar-surface .bar-row image {{
     -gtk-icon-shadow: none;
 }}
@@ -1916,7 +1922,7 @@ window.glass-shell.shell-sea_glass.bar-surface, window.glass-shell.shell-sea_gla
 .glass-shell.bar-surface button.workspace.urgent label {{ color: {primary}; animation: workspace-attention 1400ms ease-in-out 3; }}
 .glass-shell .reduced-motion button.workspace label {{ animation: none; }}
 .glass-shell .attention-dot {{ font-size: 9px; }}
-.glass-shell .center-media {{ padding: 1px 4px; }}
+.glass-shell .center-media {{ padding: 1px 8px; margin: 2px 0; min-height: 0; border-radius: {radius}px; }}
 @keyframes workspace-attention {{ 0%, 100% {{ opacity: 1; }} 50% {{ opacity: .52; }} }}
 "#,
         primary = p.primary,
