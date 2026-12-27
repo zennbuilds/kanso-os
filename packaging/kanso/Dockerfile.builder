@@ -6,6 +6,7 @@ ENV LANG=C.UTF-8 \
 
 RUN pacman -Syu --noconfirm --needed \
         cargo \
+        git \
         gtk4 \
         gtk4-layer-shell \
         hyprland \
